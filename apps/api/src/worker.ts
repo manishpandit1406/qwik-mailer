@@ -600,6 +600,7 @@ const worker = new Worker<SendEmailJobData>(
           address: actualFromAddress
         },
         to: email.toName ? { name: email.toName, address: email.toEmail } : email.toEmail,
+        bcc: (email.metadata as any)?.bcc || undefined,
         replyTo: email.replyTo || (email.fromEmail && email.fromEmail.toLowerCase().includes("septetlabs.in") ? "contact@septetlabs.in" : email.fromEmail),
         subject: renderedSubject,
         html: htmlBody,
