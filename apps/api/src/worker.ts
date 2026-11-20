@@ -590,13 +590,30 @@ const worker = new Worker<SendEmailJobData>(
 
       // Normalize shared domain (mail.qwikmailer.in) to verified Resend domain (qwikmailer.in)
       let actualFromAddress = email.fromEmail;
+      let actualFromName = email.fromName?.trim() || undefined;
+
+      // If fromEmail has format "Display Name <email@domain.com>", parse it
+      const match = actualFromAddress ? actualFromAddress.match(/^([^<]+)<([^>]+)>$/) : null;
+      if (match) {
+        if (!actualFromName) actualFromName = match[1].trim();
+        actualFromAddress = match[2].trim();
+      }
+
       if (actualFromAddress && actualFromAddress.toLowerCase().endsWith("@mail.qwikmailer.in")) {
         actualFromAddress = actualFromAddress.replace(/@mail\.qwikmailer\.in$/i, "@qwikmailer.in");
       }
 
+      if (!actualFromName) {
+        if (actualFromAddress && actualFromAddress.toLowerCase().includes("septetlabs.in")) {
+          actualFromName = "Septet Labs";
+        } else {
+          actualFromName = "Qwik Mailer";
+        }
+      }
+
       const info = await transporter.sendMail({
         from: {
-          name: email.fromName?.trim() ? email.fromName.trim() : "Qwik Mailer",
+          name: actualFromName,
           address: actualFromAddress
         },
         to: email.toName ? { name: email.toName, address: email.toEmail } : email.toEmail,
