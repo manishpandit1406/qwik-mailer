@@ -225,6 +225,7 @@ export default function HostedFormPage() {
   const [error, setError] = useState("");
   // Track per-field upload state: { [fieldKey]: "idle" | "uploading" | "done" | "error" }
   const [fileUploadState, setFileUploadState] = useState<Record<string, "idle" | "uploading" | "done" | "error">>({});
+  const [fileUploadProgress, setFileUploadProgress] = useState<Record<string, number>>({});
   const [hoverRating, setHoverRating] = useState<Record<string, number>>({});
   const [currentStep, setCurrentStep] = useState(0);
 
@@ -1357,20 +1358,16 @@ export default function HostedFormPage() {
 
                               const fieldKey = field.label || field.name;
                               setFileUploadState((prev) => ({ ...prev, [fieldKey]: "uploading" }));
+                              setFileUploadProgress((prev) => ({ ...prev, [fieldKey]: 0 }));
                               try {
-                                const base64 = await new Promise<string>((resolve, reject) => {
-                                  const reader = new FileReader();
-                                  reader.onload = () => resolve(reader.result as string);
-                                  reader.onerror = reject;
-                                  reader.readAsDataURL(file);
-                                });
-                                const res = await fetch(`${API}/v1/uploads/submission-file`, {
+                                // 1. Request presigned PUT URL from API (validates limits & extensions)
+                                const presignRes = await fetch(`${API}/v1/uploads/presigned-url`, {
                                   method: "POST",
                                   headers: { "Content-Type": "application/json" },
                                   body: JSON.stringify({
-                                    base64,
-                                    contentType: file.type || "application/octet-stream",
                                     filename: file.name,
+                                    contentType: file.type || "application/octet-stream",
+                                    fileSize: file.size,
                                     formId: id,
                                     maxSizeMb: configuredLimitMb,
                                     maxSizeBytes,
@@ -1378,27 +1375,52 @@ export default function HostedFormPage() {
                                     accept: field.accept || "*",
                                   }),
                                 });
-                                const json = await res.json();
-                                if (json.success && (json.url || json.key)) {
-                                  const permanentUrl = json.key
-                                    ? `${API}/v1/uploads/file?key=${encodeURIComponent(json.key)}`
-                                    : json.url;
-                                  handleInputChange(fieldKey, {
-                                    name: file.name,
-                                    size: `${(file.size / (1024 * 1024)).toFixed(2)} MB`,
-                                    type: file.type,
-                                    url: permanentUrl,
-                                    key: json.key,
-                                  });
-                                  setFileUploadState((prev) => ({ ...prev, [fieldKey]: "done" }));
-                                } else {
-                                  setFileUploadState((prev) => ({ ...prev, [fieldKey]: "error" }));
-                                  alert(json.error || "File upload failed. Please try again.");
-                                  e.target.value = "";
+                                const presignJson = await presignRes.json();
+                                if (!presignJson.success || !presignJson.uploadUrl) {
+                                  throw new Error(presignJson.error || "Failed to initialize upload.");
                                 }
-                              } catch {
+
+                                // 2. Upload file directly to S3 via PUT with progress tracking
+                                await new Promise<void>((resolve, reject) => {
+                                  const xhr = new XMLHttpRequest();
+                                  xhr.open("PUT", presignJson.uploadUrl, true);
+                                  if (file.type) {
+                                    xhr.setRequestHeader("Content-Type", file.type);
+                                  }
+                                  xhr.upload.onprogress = (ev) => {
+                                    if (ev.lengthComputable) {
+                                      const pct = Math.round((ev.loaded / ev.total) * 100);
+                                      setFileUploadProgress((prev) => ({ ...prev, [fieldKey]: pct }));
+                                    }
+                                  };
+                                  xhr.onload = () => {
+                                    if (xhr.status >= 200 && xhr.status < 300) {
+                                      resolve();
+                                    } else {
+                                      reject(new Error(`Upload failed with status ${xhr.status}.`));
+                                    }
+                                  };
+                                  xhr.onerror = () => reject(new Error("Network connection error during upload. Please check your internet connection."));
+                                  xhr.ontimeout = () => reject(new Error("Upload timed out. Please try again."));
+                                  xhr.send(file);
+                                });
+
+                                const permanentUrl = presignJson.key
+                                  ? `${API}/v1/uploads/file?key=${encodeURIComponent(presignJson.key)}`
+                                  : presignJson.url;
+
+                                handleInputChange(fieldKey, {
+                                  name: file.name,
+                                  size: `${(file.size / (1024 * 1024)).toFixed(2)} MB`,
+                                  type: file.type,
+                                  url: permanentUrl,
+                                  key: presignJson.key,
+                                });
+                                setFileUploadProgress((prev) => ({ ...prev, [fieldKey]: 100 }));
+                                setFileUploadState((prev) => ({ ...prev, [fieldKey]: "done" }));
+                              } catch (err: any) {
                                 setFileUploadState((prev) => ({ ...prev, [fieldKey]: "error" }));
-                                alert("File upload failed. Please check your connection and try again.");
+                                alert(err?.message || "File upload failed. Please check your connection and try again.");
                                 e.target.value = "";
                               }
                             }}
@@ -1410,11 +1432,24 @@ export default function HostedFormPage() {
                         </p>
                       </div>
 
-                      {/* Upload in progress */}
+                      {/* Upload in progress with live percentage & progress bar */}
                       {fileUploadState[field.label || field.name] === "uploading" && (
-                        <div className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 px-3.5 py-2.5 rounded-xl flex items-center gap-2 animate-pulse">
-                          <RefreshCw size={14} className="animate-spin shrink-0 text-indigo-600" />
-                          <span>Uploading securely, please wait...</span>
+                        <div className="space-y-1.5 bg-indigo-50/90 border border-indigo-200 px-3.5 py-2.5 rounded-xl text-indigo-700 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <RefreshCw size={14} className="animate-spin shrink-0 text-indigo-600" />
+                              <span className="font-medium truncate">Uploading file securely...</span>
+                            </div>
+                            <span className="font-mono font-semibold text-indigo-600 shrink-0">
+                              {fileUploadProgress[field.label || field.name] ?? 0}%
+                            </span>
+                          </div>
+                          <div className="w-full bg-indigo-200/60 rounded-full h-1.5 overflow-hidden">
+                            <div
+                              className="bg-indigo-600 h-1.5 rounded-full transition-all duration-150 ease-out"
+                              style={{ width: `${Math.max(fileUploadProgress[field.label || field.name] ?? 0, 5)}%` }}
+                            />
+                          </div>
                         </div>
                       )}
 

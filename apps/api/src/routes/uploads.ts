@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
 import { db, users } from "@qwikmailer/db";
 import { authenticate } from "../middleware/auth.js";
-import { uploadBufferToS3, getPresignedGetUrl } from "../services/s3.service.js";
+import { uploadBufferToS3, getPresignedGetUrl, getPresignedPutUrl } from "../services/s3.service.js";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.qwikmailer.in";
 
@@ -147,6 +147,108 @@ export async function uploadRoutes(app: FastifyInstance) {
       }
     }
   );
+
+  /**
+   * POST /v1/uploads/presigned-url
+   * Public endpoint — generates a secure presigned PUT URL for direct-to-S3 uploads.
+   * This bypasses server RAM and Nginx limits entirely, enabling large uploads (videos, archives up to 500 MB+)
+   * with real-time browser progress reporting.
+   */
+  app.post("/presigned-url", async (req, reply) => {
+    const body = req.body as any;
+    const { filename, contentType, formId, fileSize, maxSizeMb, maxSizeBytes, minSizeBytes, accept } = body ?? {};
+
+    if (!filename || !formId) {
+      return reply.status(400).send({ success: false, error: "Missing filename or formId" });
+    }
+
+    const formatBytes = (bytes: number) => {
+      if (!bytes || bytes <= 0) return "0 KB";
+      if (bytes >= 1024 * 1024 * 1024 && bytes % (1024 * 1024 * 1024) === 0) {
+        return `${bytes / (1024 * 1024 * 1024)} GB`;
+      }
+      if (bytes >= 1024 * 1024 && bytes % (1024 * 1024) === 0) {
+        return `${bytes / (1024 * 1024)} MB`;
+      }
+      return `${Math.round(bytes / 1024)} KB`;
+    };
+
+    // 1. Validate file size if provided
+    if (fileSize !== undefined && typeof fileSize === "number") {
+      const effectiveMinBytes = Math.max(0, Number(minSizeBytes) || 0);
+      const limitMb = Math.min(Math.max(Number(maxSizeMb) || 500, 1), 10240);
+      const effectiveMaxBytes = Number(maxSizeBytes) || (limitMb * 1024 * 1024);
+
+      if (effectiveMinBytes > 0 && fileSize < effectiveMinBytes) {
+        return reply.status(400).send({
+          success: false,
+          error: `File size is too small. Minimum required size is ${formatBytes(effectiveMinBytes)}.`,
+        });
+      }
+
+      if (fileSize > effectiveMaxBytes) {
+        return reply.status(413).send({
+          success: false,
+          error: `File size exceeds maximum allowed limit of ${formatBytes(effectiveMaxBytes)}.`,
+        });
+      }
+    }
+
+    // 2. Reject executable / malicious file extensions
+    const ext = (filename || "").split(".").pop()?.toLowerCase() || "";
+    const blockedExtensions = ["exe", "bat", "cmd", "sh", "php", "pl", "cgi", "vbs", "msi", "com", "scr"];
+    if (blockedExtensions.includes(ext)) {
+      return reply.status(400).send({
+        success: false,
+        error: "Executable files (.exe, .bat, etc.) are not allowed.",
+      });
+    }
+
+    // 3. Optional accept filter check (if form specified a specific format)
+    if (accept && accept !== "*" && accept.trim() !== "") {
+      const allowedParts = accept.split(",").map((p: string) => p.trim().toLowerCase());
+      const lowerName = (filename || "").toLowerCase();
+      const lowerType = (contentType || "").toLowerCase();
+      const isAllowed = allowedParts.some((part: string) => {
+        if (part === "*") return true;
+        if (part.startsWith(".")) return lowerName.endsWith(part);
+        if (part.endsWith("/*")) {
+          const prefix = part.slice(0, -2);
+          return lowerType.startsWith(prefix + "/");
+        }
+        return lowerType === part;
+      });
+
+      if (!isAllowed) {
+        return reply.status(400).send({
+          success: false,
+          error: `File type not allowed. Please upload a format matching: ${accept}`,
+        });
+      }
+    }
+
+    // Sanitize original filename for use in the key
+    const safeName = (filename as string || "file")
+      .replace(/[^a-z0-9._-]/gi, "-")
+      .toLowerCase()
+      .slice(0, 60);
+
+    const key = `forms/submissions/${formId}/${Date.now()}-${safeName}`;
+
+    try {
+      const uploadUrl = getPresignedPutUrl(key, 3600);
+      const fileUrl = `${API_URL}/v1/uploads/file?key=${encodeURIComponent(key)}`;
+      return reply.send({
+        success: true,
+        uploadUrl,
+        key,
+        url: fileUrl,
+      });
+    } catch (err) {
+      req.log.error(err, "Failed to generate presigned PUT URL");
+      return reply.status(500).send({ success: false, error: "Failed to initialize upload. Please try again." });
+    }
+  });
 
   /**
    * POST /v1/uploads/submission-file

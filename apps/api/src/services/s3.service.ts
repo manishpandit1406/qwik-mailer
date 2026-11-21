@@ -104,3 +104,32 @@ export function getPresignedGetUrl(key: string, expiresInSeconds: number = 86400
   return `https://${S3_HOST}/${key}?${queryParams}&X-Amz-Signature=${signature}`;
 }
 
+/**
+ * Generates an authenticated Presigned PUT URL for direct client upload to S3.
+ */
+export function getPresignedPutUrl(key: string, expiresInSeconds: number = 3600): string {
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
+  const dateStamp = amzDate.slice(0, 8);
+  const credentialScope = `${dateStamp}/${AWS_REGION}/s3/aws4_request`;
+  const credential = `${AWS_ACCESS_KEY_ID}/${credentialScope}`;
+
+  const queryParams = [
+    `X-Amz-Algorithm=AWS4-HMAC-SHA256`,
+    `X-Amz-Credential=${encodeURIComponent(credential)}`,
+    `X-Amz-Date=${amzDate}`,
+    `X-Amz-Expires=${expiresInSeconds}`,
+    `X-Amz-SignedHeaders=host`,
+  ]
+    .sort()
+    .join("&");
+
+  const canonicalRequest = `PUT\n/${key}\n${queryParams}\nhost:${S3_HOST}\n\nhost\nUNSIGNED-PAYLOAD`;
+  const stringToSign = `AWS4-HMAC-SHA256\n${amzDate}\n${credentialScope}\n${crypto.createHash("sha256").update(canonicalRequest).digest("hex")}`;
+  const signingKey = getSignatureKey(AWS_SECRET_ACCESS_KEY, dateStamp, AWS_REGION, "s3");
+  const signature = crypto.createHmac("sha256", signingKey).update(stringToSign).digest("hex");
+
+  return `https://${S3_HOST}/${key}?${queryParams}&X-Amz-Signature=${signature}`;
+}
+
+
