@@ -634,6 +634,9 @@ function BuilderContent() {
       });
       const json = await res.json();
       if (json.success) {
+        if (json.data.teamId) {
+          localStorage.setItem("mf_active_team", json.data.teamId);
+        }
         setName(json.data.name);
         setStatus(json.data.status);
         setSchema(json.data.schema || []);

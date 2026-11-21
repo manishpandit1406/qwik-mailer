@@ -140,6 +140,9 @@ export async function authenticate(req: FastifyRequest, reply: FastifyReply) {
 
 export function requireTeamRole(roles: string[]) {
   return async (req: FastifyRequest, reply: FastifyReply) => {
+    // Platform administrators bypass team-role restrictions
+    if ((req.user as any)?.role === "admin") return;
+
     if (!req.teamRole) {
       return reply.code(403).send({ success: false, error: "No active team context" });
     }

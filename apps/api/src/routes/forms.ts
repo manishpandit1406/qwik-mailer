@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { eq, and, desc, sql, count, or, ilike } from "drizzle-orm";
-import { db, forms, formSubmissions, contacts, contactListMembers, teams, users } from "@qwikmailer/db";
+import { db, forms, formSubmissions, contacts, contactListMembers, teams, users, teamMembers } from "@qwikmailer/db";
 import { authenticate, requireTeamRole, requireScope } from "../middleware/auth.js";
 import { safeFetch } from "../utils/ssrf.js";
 import {
@@ -79,23 +79,49 @@ export async function formRoutes(app: FastifyInstance) {
   app.get("/:id", { preHandler: [authenticate, requireScope("forms:read")] }, async (req, reply) => {
     const teamId = req.teamId!;
     const { id } = req.params as { id: string };
+    
     const form = await db.query.forms.findFirst({
-      where: and(eq(forms.id, id), eq(forms.teamId, teamId)),
+      where: eq(forms.id, id),
     });
     if (!form) return reply.code(404).send({ success: false, error: "Form not found" });
+
+    const isAdmin = (req.user as any)?.role === "admin";
+    if (!isAdmin && form.teamId !== teamId) {
+      const isMember = await db.query.teamMembers.findFirst({
+        where: and(eq(teamMembers.teamId, form.teamId), eq(teamMembers.userId, (req.user as any).sub)),
+      });
+      if (!isMember) {
+        return reply.code(404).send({ success: false, error: "Form not found" });
+      }
+    }
     return reply.send({ success: true, data: form });
   });
 
   // PUT /v1/forms/:id
-  app.put("/:id", { preHandler: [authenticate, requireTeamRole(["owner", "admin", "member"]), requireScope("forms:write")] }, async (req, reply) => {
+  app.put("/:id", { preHandler: [authenticate, requireScope("forms:write")] }, async (req, reply) => {
     const teamId = req.teamId!;
     const { id } = req.params as { id: string };
     const body = formSchema.partial().parse(req.body);
+
+    const form = await db.query.forms.findFirst({
+      where: eq(forms.id, id),
+    });
+    if (!form) return reply.code(404).send({ success: false, error: "Form not found" });
+
+    const isAdmin = (req.user as any)?.role === "admin";
+    if (!isAdmin && form.teamId !== teamId) {
+      const member = await db.query.teamMembers.findFirst({
+        where: and(eq(teamMembers.teamId, form.teamId), eq(teamMembers.userId, (req.user as any).sub)),
+      });
+      if (!member || !["owner", "admin", "member"].includes(member.role)) {
+        return reply.code(403).send({ success: false, error: "Insufficient permissions" });
+      }
+    }
     
     const [updatedForm] = await db
       .update(forms)
       .set({ ...body, updatedAt: new Date() })
-      .where(and(eq(forms.id, id), eq(forms.teamId, teamId)))
+      .where(eq(forms.id, id))
       .returning();
       
     if (!updatedForm) return reply.code(404).send({ success: false, error: "Form not found" });

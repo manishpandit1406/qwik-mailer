@@ -39,12 +39,14 @@ export function middleware(request: NextRequest) {
       return NextResponse.rewrite(url);
     }
 
-    // Redirect Video Editor form to clean Septet Labs apply URL
+    // Redirect Video Editor public form to clean Septet Labs apply URL
     if (
-      pathname === "/video-editor" ||
-      pathname === "/editor" ||
-      pathname.includes("d1ee67b9-b983-4122-9367-b6b5cb5f56a3")
+      pathname.startsWith("/f/") &&
+      (pathname.includes("d1ee67b9-b983-4122-9367-b6b5cb5f56a3") || pathname.includes("video-editor"))
     ) {
+      return NextResponse.redirect(new URL("/video-editor", "https://apply.septetlabs.in"));
+    }
+    if (pathname === "/video-editor" || pathname === "/editor") {
       return NextResponse.redirect(new URL("/video-editor", "https://apply.septetlabs.in"));
     }
   }
