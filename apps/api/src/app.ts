@@ -150,7 +150,7 @@ export async function buildApp() {
   }
 
   const app = Fastify({
-    bodyLimit: 104857600, // 100MB body limit for bulk-send payloads
+    bodyLimit: 524288000, // 500MB body limit for large uploads and bulk payloads
     logger: {
       level: process.env.NODE_ENV === "production" ? "warn" : "info",
       transport:

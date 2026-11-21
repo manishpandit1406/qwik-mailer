@@ -258,7 +258,7 @@ export async function uploadRoutes(app: FastifyInstance) {
    * NOTE: This is intentionally public (no auth) because the respondent is not a platform user.
    * Rate-limited by the global rate limiter.
    */
-  app.post("/submission-file", async (req, reply) => {
+  app.post("/submission-file", { bodyLimit: 524288000 }, async (req, reply) => {
     const body = req.body as any;
     const { base64, contentType, formId, filename, maxSizeMb, maxSizeBytes, minSizeBytes, accept } = body ?? {};
 
