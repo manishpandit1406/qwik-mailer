@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { eq, and, desc, sql, inArray, or } from "drizzle-orm";
+import { eq, and, desc, sql, inArray, or, isNull } from "drizzle-orm";
 import { db, emails, emailEvents, users, templates, domains, domainSenders, certificates, suppressionList, contactLists, contacts, contactListMembers, teams } from "@qwikmailer/db";
 import { authenticate, requireTeamRole } from "../middleware/auth.js";
 import { getOwnerTeamIds, getTeamOwnerId } from "../utils/team-owner.js";
@@ -680,7 +680,7 @@ export async function emailRoutes(app: FastifyInstance) {
 
     const result = await db.execute(sql`
       SELECT 
-        batch_id as id,
+        COALESCE(batch_id, id::text) as id,
         MAX(subject) as subject,
         MIN(created_at) as "createdAt",
         COUNT(*) as total,
@@ -694,7 +694,7 @@ export async function emailRoutes(app: FastifyInstance) {
         SUM(click_count) as "clickCount"
       FROM emails
       WHERE ${whereClause}
-      GROUP BY batch_id
+      GROUP BY COALESCE(batch_id, id::text)
       ${havingClause}
       ORDER BY MIN(created_at) DESC
       LIMIT ${query.limit} OFFSET ${offset}
@@ -702,10 +702,10 @@ export async function emailRoutes(app: FastifyInstance) {
 
     const countResult = await db.execute(sql`
       SELECT COUNT(*) as count FROM (
-        SELECT batch_id
+        SELECT COALESCE(batch_id, id::text)
         FROM emails
         WHERE ${whereClause}
-        GROUP BY batch_id
+        GROUP BY COALESCE(batch_id, id::text)
         ${havingClause}
       ) as sub
     `);
@@ -756,7 +756,12 @@ export async function emailRoutes(app: FastifyInstance) {
 
     const offset = (query.page - 1) * query.limit;
 
-    let whereClause: any = and(eq((emails as any).teamId, (req as any).teamId), eq(emails.batchId, batchId));
+    let batchFilter = or(eq(emails.batchId, batchId), eq(emails.id, batchId));
+    if (batchId === "null" || batchId === "undefined" || !batchId) {
+      batchFilter = isNull(emails.batchId);
+    }
+
+    let whereClause: any = and(eq((emails as any).teamId, (req as any).teamId), batchFilter);
 
     if (query.status && query.status !== "all") {
       whereClause = and(whereClause, eq(emails.status, query.status as any));
