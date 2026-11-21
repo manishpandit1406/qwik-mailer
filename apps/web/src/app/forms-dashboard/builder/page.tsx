@@ -13,6 +13,9 @@ const FORMS_URL = process.env.NEXT_PUBLIC_FORMS_URL || "https://forms.qwikmailer
 function getToken() {
   return typeof window !== "undefined" ? (localStorage.getItem("mf_access_token") ?? "") : "";
 }
+function getTeamId() {
+  return typeof window !== "undefined" ? (localStorage.getItem("mf_active_team") ?? "") : "";
+}
 
 function SortableField({ field, onUpdate, onRemove, schema }: any) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: field.id });
@@ -630,16 +633,23 @@ function BuilderContent() {
   async function fetchForm() {
     try {
       const res = await fetch(`${API}/v1/forms/${id}`, {
-        headers: { Authorization: `Bearer ${getToken()}` },
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+          ...(getTeamId() ? { "x-team-id": getTeamId() } : {}),
+        },
       });
       const json = await res.json();
       if (json.success) {
-        if (json.data.teamId) {
-          localStorage.setItem("mf_active_team", json.data.teamId);
-        }
         setName(json.data.name);
         setStatus(json.data.status);
-        setSchema(json.data.schema || []);
+        const rawSchema = Array.isArray(json.data.schema) ? json.data.schema : [];
+        const normalizedSchema = rawSchema.map((f: any, idx: number) => ({
+          ...f,
+          id: f.id || f.name || `field_${Date.now()}_${idx}`,
+          name: f.name || f.label?.toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '') || `field_${idx}`,
+          label: f.label || f.name || `Field ${idx + 1}`,
+        }));
+        setSchema(normalizedSchema);
         setDesign({
           buttonColor: "#4f46e5",
           buttonText: "Subscribe",
@@ -664,7 +674,7 @@ function BuilderContent() {
           ...(json.data.settings || {})
         });
       } else {
-        setError("Failed to load form");
+        setError(json.error || "Failed to load form");
       }
     } catch {
       setError("Network error");
@@ -683,6 +693,7 @@ function BuilderContent() {
         headers: {
           Authorization: `Bearer ${getToken()}`,
           "Content-Type": "application/json",
+          ...(getTeamId() ? { "x-team-id": getTeamId() } : {}),
         },
         body: JSON.stringify({ name, status, schema, design, settings }),
       });

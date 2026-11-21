@@ -12,6 +12,36 @@ import {
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+async function canAccessForm(formTeamId: string, user: any, requiredRoles = ["owner", "admin", "member"]): Promise<boolean> {
+  if (!user) return false;
+  if (user.role === "admin") return true; // Platform superadmin can access any form
+  const userId = user.sub || user.id;
+  if (!userId) return false;
+
+  // Check if user owns the team
+  const ownedTeam = await db.query.teams.findFirst({
+    where: and(eq(teams.id, formTeamId), eq(teams.ownerId, userId)),
+  });
+  if (ownedTeam) return true;
+
+  // Check team membership
+  const member = await db.query.teamMembers.findFirst({
+    where: and(eq(teamMembers.teamId, formTeamId), eq(teamMembers.userId, userId)),
+  });
+  if (member && requiredRoles.includes(member.role)) return true;
+
+  return false;
+}
+
+function normalizeFormSchema(rawSchema: any[]): any[] {
+  if (!Array.isArray(rawSchema)) return [];
+  return rawSchema.map((f: any, idx: number) => ({
+    ...f,
+    id: f.id || f.name || `field_${idx + 1}`,
+    name: f.name || f.label?.toLowerCase().replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || `field_${idx + 1}`,
+  }));
+}
+
 async function resolveFormId(idOrSlug: string): Promise<string | null> {
   if (!idOrSlug) return null;
   if (UUID_REGEX.test(idOrSlug)) return idOrSlug;
@@ -64,9 +94,11 @@ export async function formRoutes(app: FastifyInstance) {
   app.post("/", { preHandler: [authenticate, requireTeamRole(["owner", "admin", "member"]), requireScope("forms:write")] }, async (req, reply) => {
     const teamId = req.teamId!;
     const body = formSchema.parse(req.body);
+    const normalizedSchema = normalizeFormSchema(body.schema);
     const [newForm] = await db.insert(forms).values({
       teamId,
       ...body,
+      schema: normalizedSchema,
       settings: {
         requireGoogleAuth: true,
         ...(body.settings || {}),
@@ -77,29 +109,20 @@ export async function formRoutes(app: FastifyInstance) {
 
   // GET /v1/forms/:id
   app.get("/:id", { preHandler: [authenticate, requireScope("forms:read")] }, async (req, reply) => {
-    const teamId = req.teamId!;
     const { id } = req.params as { id: string };
-    
     const form = await db.query.forms.findFirst({
       where: eq(forms.id, id),
     });
     if (!form) return reply.code(404).send({ success: false, error: "Form not found" });
 
-    const isAdmin = (req.user as any)?.role === "admin";
-    if (!isAdmin && form.teamId !== teamId) {
-      const isMember = await db.query.teamMembers.findFirst({
-        where: and(eq(teamMembers.teamId, form.teamId), eq(teamMembers.userId, (req.user as any).sub)),
-      });
-      if (!isMember) {
-        return reply.code(404).send({ success: false, error: "Form not found" });
-      }
-    }
+    const hasAccess = await canAccessForm(form.teamId, req.user);
+    if (!hasAccess) return reply.code(403).send({ success: false, error: "Forbidden: You do not have access to this form" });
+
     return reply.send({ success: true, data: form });
   });
 
   // PUT /v1/forms/:id
   app.put("/:id", { preHandler: [authenticate, requireScope("forms:write")] }, async (req, reply) => {
-    const teamId = req.teamId!;
     const { id } = req.params as { id: string };
     const body = formSchema.partial().parse(req.body);
 
@@ -108,29 +131,25 @@ export async function formRoutes(app: FastifyInstance) {
     });
     if (!form) return reply.code(404).send({ success: false, error: "Form not found" });
 
-    const isAdmin = (req.user as any)?.role === "admin";
-    if (!isAdmin && form.teamId !== teamId) {
-      const member = await db.query.teamMembers.findFirst({
-        where: and(eq(teamMembers.teamId, form.teamId), eq(teamMembers.userId, (req.user as any).sub)),
-      });
-      if (!member || !["owner", "admin", "member"].includes(member.role)) {
-        return reply.code(403).send({ success: false, error: "Insufficient permissions" });
-      }
+    const hasAccess = await canAccessForm(form.teamId, req.user, ["owner", "admin", "member"]);
+    if (!hasAccess) return reply.code(403).send({ success: false, error: "Forbidden: Insufficient permissions to edit this form" });
+
+    const updateData: any = { ...body, updatedAt: new Date() };
+    if (body.schema) {
+      updateData.schema = normalizeFormSchema(body.schema);
     }
     
     const [updatedForm] = await db
       .update(forms)
-      .set({ ...body, updatedAt: new Date() })
+      .set(updateData)
       .where(eq(forms.id, id))
       .returning();
       
-    if (!updatedForm) return reply.code(404).send({ success: false, error: "Form not found" });
     return reply.send({ success: true, data: updatedForm });
   });
 
   // PATCH /v1/forms/:id/notifications
-  app.patch("/:id/notifications", { preHandler: [authenticate, requireTeamRole(["owner", "admin", "member"]), requireScope("forms:write")] }, async (req, reply) => {
-    const teamId = req.teamId!;
+  app.patch("/:id/notifications", { preHandler: [authenticate, requireScope("forms:write")] }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const { notifyAdmin, notifyEmail } = z.object({
       notifyAdmin: z.boolean(),
@@ -138,9 +157,12 @@ export async function formRoutes(app: FastifyInstance) {
     }).parse(req.body);
 
     const form = await db.query.forms.findFirst({
-      where: and(eq(forms.id, id), eq(forms.teamId, teamId)),
+      where: eq(forms.id, id),
     });
     if (!form) return reply.code(404).send({ success: false, error: "Form not found" });
+
+    const hasAccess = await canAccessForm(form.teamId, req.user, ["owner", "admin", "member"]);
+    if (!hasAccess) return reply.code(403).send({ success: false, error: "Forbidden" });
 
     const currentSettings = (form.settings || {}) as Record<string, any>;
     const updatedSettings = {
@@ -152,21 +174,27 @@ export async function formRoutes(app: FastifyInstance) {
     const [updated] = await db
       .update(forms)
       .set({ settings: updatedSettings, updatedAt: new Date() })
-      .where(and(eq(forms.id, id), eq(forms.teamId, teamId)))
+      .where(eq(forms.id, id))
       .returning();
 
     return reply.send({ success: true, data: updated });
   });
 
   // DELETE /v1/forms/:id
-  app.delete("/:id", { preHandler: [authenticate, requireTeamRole(["owner", "admin", "member"]), requireScope("forms:delete")] }, async (req, reply) => {
-    const teamId = req.teamId!;
+  app.delete("/:id", { preHandler: [authenticate, requireScope("forms:delete")] }, async (req, reply) => {
     const { id } = req.params as { id: string };
+    const form = await db.query.forms.findFirst({
+      where: eq(forms.id, id),
+    });
+    if (!form) return reply.code(404).send({ success: false, error: "Form not found" });
+
+    const hasAccess = await canAccessForm(form.teamId, req.user, ["owner", "admin"]);
+    if (!hasAccess) return reply.code(403).send({ success: false, error: "Forbidden" });
+
     const [deletedForm] = await db.delete(forms)
-      .where(and(eq(forms.id, id), eq(forms.teamId, teamId)))
+      .where(eq(forms.id, id))
       .returning();
       
-    if (!deletedForm) return reply.code(404).send({ success: false, error: "Form not found" });
     return reply.send({ success: true, message: "Form deleted" });
   });
 
@@ -174,7 +202,6 @@ export async function formRoutes(app: FastifyInstance) {
 
   // GET /v1/forms/:id/submissions — paginated
   app.get("/:id/submissions", { preHandler: [authenticate, requireScope("submissions:read")] }, async (req, reply) => {
-    const teamId = req.teamId!;
     const { id } = req.params as { id: string };
     const { page = "1", limit = "50" } = req.query as { page?: string; limit?: string };
 
@@ -182,20 +209,23 @@ export async function formRoutes(app: FastifyInstance) {
     const limitNum = Math.min(200, Math.max(1, parseInt(limit, 10) || 50));
     const offset = (pageNum - 1) * limitNum;
 
-    // Verify form belongs to team
+    // Verify form exists and user has access
     const form = await db.query.forms.findFirst({
-      where: and(eq(forms.id, id), eq(forms.teamId, teamId))
+      where: eq(forms.id, id)
     });
     if (!form) return reply.code(404).send({ success: false, error: "Form not found" });
+
+    const hasAccess = await canAccessForm(form.teamId, req.user);
+    if (!hasAccess) return reply.code(403).send({ success: false, error: "Forbidden" });
 
     // Total count
     const [{ total }] = await db
       .select({ total: count() })
       .from(formSubmissions)
-      .where(and(eq(formSubmissions.formId, id), eq(formSubmissions.teamId, teamId)));
+      .where(eq(formSubmissions.formId, id));
 
     const data = await db.query.formSubmissions.findMany({
-      where: and(eq(formSubmissions.formId, id), eq(formSubmissions.teamId, teamId)),
+      where: eq(formSubmissions.formId, id),
       orderBy: [desc(formSubmissions.createdAt)],
       limit: limitNum,
       offset,

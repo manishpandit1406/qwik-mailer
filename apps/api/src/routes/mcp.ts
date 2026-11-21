@@ -467,13 +467,20 @@ export async function mcpRoutes(app: FastifyInstance) {
               fields: fields.map((f) => ({ label: f.label, type: f.type, required: f.required })),
             };
           } else if (name === "create_form") {
+            const rawSchema = Array.isArray(args.schema) ? args.schema : [];
+            const normalizedSchema = rawSchema.map((f: any, idx: number) => ({
+              ...f,
+              id: f.id || f.name || `field_${idx + 1}`,
+              name: f.name || f.label?.toLowerCase().replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || `field_${idx + 1}`,
+            }));
+
             const [newForm] = await db
               .insert(forms)
               .values({
                 teamId,
                 name: args.name,
                 status: args.status || "active",
-                schema: args.schema || [],
+                schema: normalizedSchema,
                 design: args.design || {},
                 settings: args.settings || {},
               })

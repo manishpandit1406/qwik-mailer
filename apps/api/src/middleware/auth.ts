@@ -82,10 +82,11 @@ export async function authenticate(req: FastifyRequest, reply: FastifyReply) {
     req.user = { ...(req.user as any), source: "dashboard" };
 
     // Resolve active team
+    const isTeamRoute = req.url?.startsWith("/v1/teams/") || req.url?.startsWith("/v1/team/");
     const rawTeamId =
       (req.headers["x-team-id"] as string) ||
       (req.params as any)?.teamId ||
-      (req.params as any)?.id;
+      (isTeamRoute ? (req.params as any)?.id : undefined);
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const requestedTeamId = rawTeamId && isUuid.test(rawTeamId) ? rawTeamId : undefined;
     
@@ -140,9 +141,6 @@ export async function authenticate(req: FastifyRequest, reply: FastifyReply) {
 
 export function requireTeamRole(roles: string[]) {
   return async (req: FastifyRequest, reply: FastifyReply) => {
-    // Platform administrators bypass team-role restrictions
-    if ((req.user as any)?.role === "admin") return;
-
     if (!req.teamRole) {
       return reply.code(403).send({ success: false, error: "No active team context" });
     }
