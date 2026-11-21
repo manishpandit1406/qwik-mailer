@@ -71,7 +71,10 @@ export default function AdminLayout({
       try {
         const parsed = JSON.parse(userStr);
         if (parsed.role !== "admin") {
-          router.push("/dashboard");
+          localStorage.removeItem("mf_access_token");
+          localStorage.removeItem("mf_refresh_token");
+          localStorage.removeItem("mf_user");
+          router.push("/admin/login?error=unauthorized");
           return;
         }
         setUser(parsed);
@@ -91,7 +94,10 @@ export default function AdminLayout({
         if (json.success && json.data) {
           const freshUser = json.data;
           if (freshUser.role !== "admin") {
-            router.push("/dashboard");
+            localStorage.removeItem("mf_access_token");
+            localStorage.removeItem("mf_refresh_token");
+            localStorage.removeItem("mf_user");
+            router.push("/admin/login?error=unauthorized");
             return;
           }
           setUser(prev => ({ ...prev, role: freshUser.role, name: freshUser.name || prev.name, avatarUrl: freshUser.avatarUrl || null }));
@@ -109,6 +115,24 @@ export default function AdminLayout({
       } catch (e) {}
     };
     fetchMe();
+
+    // Inactivity timeout: Auto-logout after 30 minutes of idle time
+    let inactivityTimer: NodeJS.Timeout;
+    const resetTimer = () => {
+      clearTimeout(inactivityTimer);
+      inactivityTimer = setTimeout(() => {
+        handleLogout();
+      }, 30 * 60 * 1000);
+    };
+
+    const events = ["mousedown", "keydown", "scroll", "touchstart"];
+    events.forEach(evt => window.addEventListener(evt, resetTimer, { passive: true }));
+    resetTimer();
+
+    return () => {
+      clearTimeout(inactivityTimer);
+      events.forEach(evt => window.removeEventListener(evt, resetTimer));
+    };
   }, [router]);
 
   function handleLogout() {

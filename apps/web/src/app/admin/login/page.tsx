@@ -14,6 +14,14 @@ export default function AdminLoginPage() {
   const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
   useEffect(() => {
+    // Check for query params (e.g. ?error=unauthorized)
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("error") === "unauthorized") {
+        setError("Unauthorized access. Admin privileges required.");
+      }
+    }
+
     if (localStorage.getItem("mf_access_token")) {
       const userStr = localStorage.getItem("mf_user");
       if (userStr) {
@@ -22,10 +30,16 @@ export default function AdminLoginPage() {
           if (user.role === "admin") {
             router.push("/admin");
             return;
+          } else {
+            // Not admin, clear invalid session on admin portal
+            localStorage.removeItem("mf_access_token");
+            localStorage.removeItem("mf_refresh_token");
+            localStorage.removeItem("mf_user");
+            setError("Your account does not have administrator privileges.");
+            return;
           }
         } catch (e) {}
       }
-      router.push("/dashboard");
     }
   }, [router]);
 

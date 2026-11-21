@@ -72,6 +72,48 @@ export function middleware(request: NextRequest) {
     }
   }
 
+  // Admin Subdomain: admin.qwikmailer.in or admin.localhost
+  const isAdminSubdomain =
+    host === "admin.qwikmailer.in" ||
+    host.startsWith("admin.localhost");
+
+  if (isAdminSubdomain) {
+    const { pathname } = request.nextUrl;
+
+    // Root URL -> rewrite to admin overview
+    if (pathname === "/" || pathname === "") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/admin";
+      return NextResponse.rewrite(url);
+    }
+
+    // Direct /login -> /admin/login
+    if (pathname === "/login") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/admin/login";
+      return NextResponse.rewrite(url);
+    }
+
+    // Short URLs (/users, /domains, /suppression, /support) -> /admin/*
+    const adminShortPaths = ["/users", "/domains", "/suppression", "/support"];
+    if (adminShortPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+      const url = request.nextUrl.clone();
+      url.pathname = `/admin${pathname}`;
+      return NextResponse.rewrite(url);
+    }
+
+    return NextResponse.next();
+  }
+
+  // Security: Redirect any direct access to /admin on public domains to admin.qwikmailer.in
+  if (!isAdminSubdomain && (request.nextUrl.pathname === "/admin" || request.nextUrl.pathname.startsWith("/admin/"))) {
+    if (host.includes("qwikmailer.in")) {
+      const redirectUrl = new URL(request.nextUrl.pathname, "https://admin.qwikmailer.in");
+      redirectUrl.search = request.nextUrl.search;
+      return NextResponse.redirect(redirectUrl);
+    }
+  }
+
   // Apply subdomain -> routes to the Internship Application form with clean named slug in URL
   const isApplySubdomain =
     host === "apply.septetlabs.in" ||
