@@ -38,6 +38,15 @@ export function middleware(request: NextRequest) {
       url.pathname = "/forms-register";
       return NextResponse.rewrite(url);
     }
+
+    // Redirect Video Editor form to clean Septet Labs apply URL
+    if (
+      pathname === "/video-editor" ||
+      pathname === "/editor" ||
+      pathname.includes("d1ee67b9-b983-4122-9367-b6b5cb5f56a3")
+    ) {
+      return NextResponse.redirect(new URL("/video-editor", "https://apply.septetlabs.in"));
+    }
   }
 
   const isInboxSubdomain =
@@ -127,6 +136,23 @@ export function middleware(request: NextRequest) {
     const interviewSlug = "septet-labs-schedule-your-internship-interview";
     const interviewId = "0d4ed8cc-5995-46c7-a2d6-2ce73f97899f";
 
+    const videoEditorSlug = "video-editor-hiring-application-part-time-per-video";
+    const videoEditorId = "d1ee67b9-b983-4122-9367-b6b5cb5f56a3";
+
+    // Route Video Editor application URLs
+    if (
+      pathname === "/video-editor" ||
+      pathname === "/video-editor-hiring" ||
+      pathname === "/video-editor-application" ||
+      pathname === "/editor" ||
+      pathname.includes(videoEditorSlug) ||
+      pathname.includes(videoEditorId)
+    ) {
+      const rewriteUrl = request.nextUrl.clone();
+      rewriteUrl.pathname = `/f/${videoEditorSlug}/${videoEditorId}`;
+      return NextResponse.rewrite(rewriteUrl);
+    }
+
     // Route interview scheduling URLs
     if (
       pathname === "/interview" ||
@@ -163,6 +189,23 @@ export function middleware(request: NextRequest) {
     const { pathname } = request.nextUrl;
     const interviewSlug = "septet-labs-schedule-your-internship-interview";
     const interviewId = "0d4ed8cc-5995-46c7-a2d6-2ce73f97899f";
+
+    const videoEditorSlug = "video-editor-hiring-application-part-time-per-video";
+    const videoEditorId = "d1ee67b9-b983-4122-9367-b6b5cb5f56a3";
+
+    // Video editor URLs on main domain
+    if (
+      pathname === "/video-editor" ||
+      pathname === "/video-editor-hiring" ||
+      pathname === "/video-editor-application" ||
+      pathname === "/editor" ||
+      pathname.includes(videoEditorSlug) ||
+      pathname.includes(videoEditorId)
+    ) {
+      const rewriteUrl = request.nextUrl.clone();
+      rewriteUrl.pathname = `/f/${videoEditorSlug}/${videoEditorId}`;
+      return NextResponse.rewrite(rewriteUrl);
+    }
 
     if (
       pathname === "/interview" ||

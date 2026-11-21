@@ -238,6 +238,8 @@ export default function HostedFormPage() {
       window.location.hostname.includes("septetlabs") ||
       window.location.pathname.includes("septet") ||
       id === "ab27b2af-2811-4ad1-8c62-1aaa1523d27c" ||
+      id === "0d4ed8cc-5995-46c7-a2d6-2ce73f97899f" ||
+      id === "d1ee67b9-b983-4122-9367-b6b5cb5f56a3" ||
       form?.design?.theme === "septet-labs"
     );
   }, [id, form?.design?.theme]);
