@@ -282,6 +282,45 @@ export async function inboxRoutes(app: FastifyInstance) {
           ? `<pre style="white-space: pre-wrap; font-family: inherit;">${emailRow.textBody}</pre>`
           : "<i>No content</i>");
 
+      // Find all related messages in the same conversation thread
+      const baseSubject = emailRow.subject
+        ? emailRow.subject.replace(/^(re:\s*|fwd:\s*)+/gi, "").trim()
+        : "";
+
+      let threadEmails: any[] = [];
+      if (baseSubject) {
+        const threadResult = await db.execute(sql`
+          SELECT id as uid, subject, from_email as "from", from_name as "fromName",
+                 to_email as "to", created_at as date, status, html_body as html, text_body as text,
+                 reply_to as "replyTo", metadata
+          FROM emails
+          WHERE team_id = ${teamId}
+            AND (
+              LOWER(TRIM(REGEXP_REPLACE(subject, '^(re:\\s*|fwd:\\s*)+', '', 'gi'))) = LOWER(${baseSubject})
+              OR id = ${uid}
+            )
+          ORDER BY created_at ASC
+        `);
+        threadEmails = (threadResult as any).rows || threadResult || [];
+      }
+
+      if (!threadEmails.length) {
+        threadEmails = [emailRow];
+      }
+
+      const thread = threadEmails.map((r: any) => ({
+        uid: r.uid || r.id,
+        subject: r.subject || emailRow.subject,
+        from: r.from || r.from_email || r.fromEmail,
+        fromName: r.fromName || r.from_name,
+        to: r.to || r.to_email || r.toEmail,
+        replyTo: r.replyTo || r.reply_to,
+        date: r.date || r.created_at || r.createdAt,
+        status: r.status,
+        html: r.html || r.html_body || (r.text || r.text_body ? `<pre style="white-space: pre-wrap; font-family: inherit;">${r.text || r.text_body}</pre>` : ""),
+        text: r.text || r.text_body,
+      }));
+
       return {
         success: true,
         email: {
@@ -300,11 +339,26 @@ export async function inboxRoutes(app: FastifyInstance) {
           attachments: [],
           trackingLogs,
           clickLogs,
+          thread,
         },
       };
     } catch (err: any) {
       req.log.error(err);
       return reply.code(500).send({ error: "Failed to fetch email" });
+    }
+  });
+
+  // Delete / Trash Email
+  app.post("/delete", { preHandler: authenticate }, async (req, reply) => {
+    const teamId = req.teamId!;
+    const { uid } = req.body as { uid: string };
+    if (!uid) return reply.code(400).send({ error: "Missing uid" });
+    try {
+      await db.delete(emails).where(and(eq(emails.id, uid), eq(emails.teamId, teamId)));
+      return { success: true };
+    } catch (err: any) {
+      req.log.error(err);
+      return reply.code(500).send({ error: "Failed to delete email" });
     }
   });
 

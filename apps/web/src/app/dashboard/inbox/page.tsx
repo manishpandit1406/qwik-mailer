@@ -16,6 +16,8 @@ import {
   ShieldCheck,
   Eye,
   Reply,
+  Forward,
+  Smile,
   ArrowLeft,
   ArrowRight,
   Plus,
@@ -27,6 +29,12 @@ import {
   Layers,
   Clock,
   CheckCheck,
+  Archive,
+  Trash2,
+  Printer,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsUpDown,
 } from "lucide-react";
 import { LogoLoader } from "@/components/LogoLoader";
 
@@ -42,6 +50,29 @@ function getTeamId() {
   return typeof window !== "undefined"
     ? localStorage.getItem("mf_active_team") ?? ""
     : "";
+}
+
+function formatGmailDate(dateStr: string | Date | undefined) {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return "";
+  const timeStr = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const now = new Date();
+  const diffMs = Math.max(0, now.getTime() - d.getTime());
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMins / 60);
+  const diffDays = Math.floor(diffHours / 24);
+
+  let ago = "";
+  if (diffMins < 1) ago = "just now";
+  else if (diffMins === 1) ago = "1 minute ago";
+  else if (diffMins < 60) ago = `${diffMins} minutes ago`;
+  else if (diffHours === 1) ago = "1 hour ago";
+  else if (diffHours < 24) ago = `${diffHours} hours ago`;
+  else if (diffDays === 1) ago = "yesterday";
+  else ago = `${diffDays} days ago`;
+
+  return `${timeStr} (${ago})`;
 }
 
 interface SenderIdentity {
@@ -91,6 +122,41 @@ export default function DashboardInboxPage() {
   const [selectedEmailUid, setSelectedEmailUid] = useState<string | null>(null);
   const [selectedEmail, setSelectedEmail] = useState<any | null>(null);
   const [bodyLoading, setBodyLoading] = useState(false);
+  const [showDetailsUid, setShowDetailsUid] = useState<string | null>(null);
+  const [expandedAll, setExpandedAll] = useState(false);
+  const [collapsedUids, setCollapsedUids] = useState<Set<string>>(new Set());
+
+  function toggleCollapse(uid: string) {
+    setCollapsedUids((prev) => {
+      const next = new Set(prev);
+      if (next.has(uid)) next.delete(uid);
+      else next.add(uid);
+      return next;
+    });
+  }
+
+  async function handleDeleteEmail(uid: string) {
+    if (!confirm("Are you sure you want to delete this email?")) return;
+    try {
+      const res = await fetch(`${API}/v1/inbox/delete`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+          "Content-Type": "application/json",
+          "x-team-id": getTeamId(),
+        },
+        body: JSON.stringify({ uid }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setEmails((prev) => prev.filter((e) => e.uid !== uid));
+        setSelectedEmail(null);
+        setSelectedEmailUid(null);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }
 
   // AI & Reply Features
   const [aiSummary, setAiSummary] = useState<string>("");
@@ -246,6 +312,7 @@ export default function DashboardInboxPage() {
     setReplyText("");
     setReplyOpen(false);
     setReplySuccess(false);
+    setShowDetailsUid(null);
 
     try {
       const res = await fetch(`${API}/v1/inbox/email?uid=${encodeURIComponent(uid)}`, {
@@ -257,6 +324,15 @@ export default function DashboardInboxPage() {
       const data = await res.json();
       if (data.success && data.email) {
         setSelectedEmail(data.email);
+        if (data.email.thread && data.email.thread.length > 1) {
+          const prevUids = new Set<string>();
+          for (let i = 0; i < data.email.thread.length - 1; i++) {
+            prevUids.add(data.email.thread[i].uid);
+          }
+          setCollapsedUids(prevUids);
+        } else {
+          setCollapsedUids(new Set());
+        }
       }
     } catch (e) {
       console.error(e);
@@ -598,8 +674,16 @@ export default function DashboardInboxPage() {
   }
 
   // ───────────────────────────────────────────────────────────────────────────
-  // VIEW 2: DEDICATED IDENTITY INBOX SCREEN (Maximized Viewport & Gmail Flow)
+  // VIEW 2: DEDICATED IDENTITY INBOX SCREEN (Exact Gmail-Style Thread Flow)
   // ───────────────────────────────────────────────────────────────────────────
+  const currentIndex = filteredEmails.findIndex((e) => e.uid === selectedEmailUid);
+  const threadMessages: any[] =
+    selectedEmail?.thread && selectedEmail.thread.length > 0
+      ? selectedEmail.thread
+      : selectedEmail
+      ? [selectedEmail]
+      : [];
+
   return (
     <div className="max-w-7xl mx-auto w-full h-[calc(100vh-80px)] flex flex-col pb-1 animate-fade-in">
       {/* Main Mail Container (3-Column Layout with Integrated Headers) */}
@@ -607,97 +691,113 @@ export default function DashboardInboxPage() {
         {/* Left Column: Sidebar (Folders + Compose + Switcher) */}
         <aside
           className={`border-r border-gray-200 bg-gray-50/70 shrink-0 flex flex-col justify-between transition-all duration-200 ease-in-out ${
-            sidebarCollapsed ? "w-14 p-2" : "w-52 p-3"
+            sidebarCollapsed ? "w-16 p-2" : "w-52 p-3"
           }`}
         >
-          <div className="space-y-2.5">
-            {/* Top Switcher & Back Button */}
-            <div className="flex items-center gap-1.5 pb-2 border-b border-gray-200/80">
-              <button
-                onClick={handleBackToIdentities}
-                className="p-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 text-gray-600 transition-colors shadow-2xs shrink-0"
-                title="Back to All Mailboxes"
-              >
-                <ArrowLeft size={14} />
-              </button>
-
-              {!sidebarCollapsed ? (
-                <div className="relative flex-1 min-w-0" ref={dropdownRef}>
+          <div className="space-y-3">
+            {!sidebarCollapsed ? (
+              <>
+                {/* Top Switcher & Back Button */}
+                <div className="flex items-center gap-1.5 pb-2 border-b border-gray-200/80">
                   <button
-                    onClick={() => setShowDropdown(!showDropdown)}
-                    className="w-full flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border border-gray-200 bg-white hover:border-gray-400 shadow-2xs transition-colors"
+                    onClick={handleBackToIdentities}
+                    className="p-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 text-gray-600 transition-colors shadow-2xs shrink-0"
+                    title="Back to All Mailboxes"
                   >
-                    <div className="truncate text-left">
-                      <div className="text-[11px] font-bold text-gray-900 truncate leading-tight">
-                        {selectedIdentity.fromName}
-                      </div>
-                      <div className="text-[9px] font-mono text-gray-400 truncate leading-tight">
-                        {selectedIdentity.email}
-                      </div>
-                    </div>
-                    <ChevronDown size={11} className="text-gray-400 shrink-0" />
+                    <ArrowLeft size={14} />
                   </button>
 
-                  {showDropdown && (
-                    <div className="absolute left-0 mt-1 w-72 bg-white rounded-xl shadow-xl border border-gray-200 p-1.5 z-50 animate-fade-in space-y-1">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 px-2 py-1">
-                        Switch Mailbox Identity
+                  <div className="relative flex-1 min-w-0" ref={dropdownRef}>
+                    <button
+                      onClick={() => setShowDropdown(!showDropdown)}
+                      className="w-full flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border border-gray-200 bg-white hover:border-gray-400 shadow-2xs transition-colors"
+                    >
+                      <div className="truncate text-left">
+                        <div className="text-[11px] font-bold text-gray-900 truncate leading-tight">
+                          {selectedIdentity.fromName}
+                        </div>
+                        <div className="text-[9px] font-mono text-gray-400 truncate leading-tight">
+                          {selectedIdentity.email}
+                        </div>
                       </div>
-                      {identities.map((idnt) => {
-                        const isCurrent = idnt.id === selectedIdentity.id;
-                        return (
-                          <button
-                            key={idnt.id}
-                            onClick={() => handleSelectIdentity(idnt)}
-                            className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between transition-colors ${
-                              isCurrent
-                                ? "bg-gray-900 text-white font-medium"
-                                : "hover:bg-gray-100 text-gray-800"
-                            }`}
-                          >
-                            <div className="truncate pr-2">
-                              <div className="font-semibold leading-snug">{idnt.fromName}</div>
-                              <div className={`text-[10px] font-mono truncate ${isCurrent ? "text-gray-300" : "text-gray-400"}`}>
-                                {idnt.email}
+                      <ChevronDown size={11} className="text-gray-400 shrink-0" />
+                    </button>
+
+                    {showDropdown && (
+                      <div className="absolute left-0 mt-1 w-72 bg-white rounded-xl shadow-xl border border-gray-200 p-1.5 z-50 animate-fade-in space-y-1">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 px-2 py-1">
+                          Switch Mailbox Identity
+                        </div>
+                        {identities.map((idnt) => {
+                          const isCurrent = idnt.id === selectedIdentity.id;
+                          return (
+                            <button
+                              key={idnt.id}
+                              onClick={() => handleSelectIdentity(idnt)}
+                              className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between transition-colors ${
+                                isCurrent
+                                  ? "bg-gray-900 text-white font-medium"
+                                  : "hover:bg-gray-100 text-gray-800"
+                              }`}
+                            >
+                              <div className="truncate pr-2">
+                                <div className="font-semibold leading-snug">{idnt.fromName}</div>
+                                <div className={`text-[10px] font-mono truncate ${isCurrent ? "text-gray-300" : "text-gray-400"}`}>
+                                  {idnt.email}
+                                </div>
                               </div>
-                            </div>
-                            {isCurrent && <Check size={13} className="shrink-0" />}
+                              {isCurrent && <Check size={13} className="shrink-0" />}
+                            </button>
+                          );
+                        })}
+                        <div className="border-t border-gray-100 pt-1 mt-1">
+                          <button
+                            onClick={handleBackToIdentities}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-gray-600 hover:text-black hover:bg-gray-50 flex items-center gap-1.5 font-medium"
+                          >
+                            <Layers size={13} /> View All Mailboxes
                           </button>
-                        );
-                      })}
-                      <div className="border-t border-gray-100 pt-1 mt-1">
-                        <button
-                          onClick={handleBackToIdentities}
-                          className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-gray-600 hover:text-black hover:bg-gray-50 flex items-center gap-1.5 font-medium"
-                        >
-                          <Layers size={13} /> View All Mailboxes
-                        </button>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
-              ) : (
+
+                {/* Compose Button */}
+                <button
+                  onClick={() => setShowComposeModal(true)}
+                  className="w-full flex items-center justify-center gap-2 rounded-xl bg-gray-900 text-white hover:bg-black font-semibold text-xs py-2 px-3 shadow-2xs transition-all"
+                >
+                  <Send size={13} />
+                  <span>Compose</span>
+                </button>
+              </>
+            ) : (
+              /* Collapsed Sidebar - Vertical layout, zero horizontal overflow */
+              <div className="flex flex-col items-center gap-2 w-full pb-2 border-b border-gray-200/80">
+                <button
+                  onClick={handleBackToIdentities}
+                  className="w-9 h-9 rounded-full border border-gray-200 bg-white hover:bg-gray-100 text-gray-700 flex items-center justify-center shadow-2xs transition-colors"
+                  title="All Mailboxes"
+                >
+                  <ArrowLeft size={15} />
+                </button>
                 <button
                   onClick={() => setSidebarCollapsed(false)}
-                  className="p-1 rounded-md text-gray-400 hover:text-gray-700"
-                  title="Expand sidebar"
+                  className="w-9 h-9 rounded-full hover:bg-gray-200/70 text-gray-500 flex items-center justify-center transition-colors"
+                  title="Expand folders"
                 >
-                  <PanelLeft size={14} />
+                  <PanelLeft size={15} />
                 </button>
-              )}
-            </div>
-
-            {/* Compose Button */}
-            <button
-              onClick={() => setShowComposeModal(true)}
-              title={sidebarCollapsed ? "Compose New Message" : undefined}
-              className={`w-full flex items-center justify-center gap-2 rounded-xl bg-gray-900 text-white hover:bg-black font-semibold text-xs shadow-2xs transition-all ${
-                sidebarCollapsed ? "h-9 w-9 mx-auto p-0" : "py-2 px-3"
-              }`}
-            >
-              <Send size={13} />
-              {!sidebarCollapsed && <span>Compose</span>}
-            </button>
+                <button
+                  onClick={() => setShowComposeModal(true)}
+                  className="w-9 h-9 rounded-full bg-gray-900 text-white hover:bg-black flex items-center justify-center shadow-2xs transition-all mt-0.5"
+                  title="Compose"
+                >
+                  <Plus size={16} />
+                </button>
+              </div>
+            )}
 
             {/* Folder Navigation */}
             <div className="space-y-0.5 pt-1">
@@ -722,7 +822,7 @@ export default function DashboardInboxPage() {
                 title={sidebarCollapsed ? `All Mail (${emails.length})` : undefined}
                 className={`w-full flex items-center rounded-lg text-xs transition-colors ${
                   sidebarCollapsed
-                    ? "justify-center h-8 w-8 mx-auto relative"
+                    ? "justify-center h-9 w-9 mx-auto relative"
                     : "justify-between px-2.5 py-1.5"
                 } ${
                   folder === "INBOX"
@@ -751,7 +851,7 @@ export default function DashboardInboxPage() {
                 title={sidebarCollapsed ? "Sent" : undefined}
                 className={`w-full flex items-center rounded-lg text-xs transition-colors ${
                   sidebarCollapsed
-                    ? "justify-center h-8 w-8 mx-auto relative"
+                    ? "justify-center h-9 w-9 mx-auto relative"
                     : "justify-between px-2.5 py-1.5"
                 } ${
                   folder === "sent"
@@ -771,7 +871,7 @@ export default function DashboardInboxPage() {
                 title={sidebarCollapsed ? "Received" : undefined}
                 className={`w-full flex items-center rounded-lg text-xs transition-colors ${
                   sidebarCollapsed
-                    ? "justify-center h-8 w-8 mx-auto relative"
+                    ? "justify-center h-9 w-9 mx-auto relative"
                     : "justify-between px-2.5 py-1.5"
                 } ${
                   folder === "received"
@@ -791,7 +891,7 @@ export default function DashboardInboxPage() {
                 title={sidebarCollapsed ? "Starred" : undefined}
                 className={`w-full flex items-center rounded-lg text-xs transition-colors ${
                   sidebarCollapsed
-                    ? "justify-center h-8 w-8 mx-auto relative"
+                    ? "justify-center h-9 w-9 mx-auto relative"
                     : "justify-between px-2.5 py-1.5"
                 } ${
                   folder === "starred"
@@ -962,87 +1062,136 @@ export default function DashboardInboxPage() {
           </div>
         </div>
 
-        {/* Right Column: Gmail-Style Maximized Email Reader & Conversation */}
+        {/* Right Column: Exact Gmail Reading & Conversation Pane */}
         <div className="flex-1 flex flex-col bg-white overflow-hidden min-h-0">
           {bodyLoading ? (
             <div className="flex-1 flex items-center justify-center">
-              <LogoLoader fullPage text="Loading message..." />
+              <LogoLoader fullPage text="Loading conversation..." />
             </div>
           ) : selectedEmail ? (
-            <div className="flex-1 flex flex-col h-full overflow-hidden">
-              {/* Header / Subject Bar - Compact (Only ~55px) */}
-              <div className="px-5 py-3 border-b border-gray-100 shrink-0 bg-white">
-                <div className="flex items-center justify-between gap-3 mb-2">
-                  <h2 className="text-base font-bold text-gray-900 truncate leading-snug">
-                    {selectedEmail.subject || "(No Subject)"}
-                  </h2>
+            <div className="flex-1 flex flex-col h-full overflow-hidden bg-white">
+              {/* 1. Gmail Top Action Toolbar (Image 1) */}
+              <div className="h-12 px-4 border-b border-gray-200/80 bg-white flex items-center justify-between shrink-0">
+                {/* Left Action Buttons */}
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => setSelectedEmailUid(null)}
+                    className="p-2 rounded-full hover:bg-gray-100 text-gray-600 transition-colors"
+                    title="Back to list"
+                  >
+                    <ArrowLeft size={16} />
+                  </button>
+                  <button
+                    onClick={() => handleDeleteEmail(selectedEmail.uid)}
+                    className="p-2 rounded-full hover:bg-gray-100 text-gray-600 transition-colors"
+                    title="Delete conversation"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                  <button
+                    onClick={(e) => toggleStar(e as any, selectedEmail.uid, !!selectedEmail.isStarred)}
+                    className="p-2 rounded-full hover:bg-gray-100 text-gray-600 transition-colors"
+                    title={selectedEmail.isStarred ? "Starred" : "Star"}
+                  >
+                    <Star
+                      size={16}
+                      className={selectedEmail.isStarred ? "text-amber-500 fill-amber-500" : ""}
+                    />
+                  </button>
+                  <button
+                    onClick={fetchEmails}
+                    className="p-2 rounded-full hover:bg-gray-100 text-gray-600 transition-colors"
+                    title="Refresh"
+                  >
+                    <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+                  </button>
+
+                  <div className="h-4 w-px bg-gray-200 mx-1.5" />
 
                   {/* AI Quick Actions */}
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      onClick={generateAiSummary}
-                      disabled={aiLoading}
-                      className="px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 text-[11px] font-semibold flex items-center gap-1 transition-colors shadow-2xs"
-                      title="Summarize email with AI"
-                    >
-                      <Sparkles size={11} /> {aiLoading ? "Thinking..." : "AI Summary"}
-                    </button>
-                    <button
-                      onClick={generateAiReplies}
-                      disabled={aiLoading}
-                      className="px-2.5 py-1 rounded-lg border border-purple-200 bg-purple-50/70 text-purple-700 hover:bg-purple-100 text-[11px] font-semibold flex items-center gap-1 transition-colors shadow-2xs"
-                      title="Generate quick reply suggestions"
-                    >
-                      <Sparkles size={11} /> Smart Replies
-                    </button>
-                  </div>
+                  <button
+                    onClick={generateAiSummary}
+                    disabled={aiLoading}
+                    className="px-2.5 py-1 rounded-full border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 text-xs font-medium flex items-center gap-1.5 transition-colors"
+                    title="Summarize with AI"
+                  >
+                    <Sparkles size={12} className="text-indigo-600" />
+                    {aiLoading ? "Thinking..." : "AI Summary"}
+                  </button>
+                  <button
+                    onClick={generateAiReplies}
+                    disabled={aiLoading}
+                    className="px-2.5 py-1 rounded-full border border-purple-200 bg-purple-50/70 hover:bg-purple-100 text-purple-700 text-xs font-medium flex items-center gap-1.5 transition-colors"
+                    title="Generate Smart Replies"
+                  >
+                    <Sparkles size={12} className="text-purple-600" />
+                    Smart Replies
+                  </button>
                 </div>
 
-                {/* Sender Details Row - Compact */}
-                <div className="flex items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="w-7 h-7 rounded-full bg-gradient-to-br from-gray-700 to-gray-900 text-white flex items-center justify-center font-bold text-[11px] shrink-0 shadow-2xs">
-                      {(selectedEmail.fromName || selectedEmail.from || "S").charAt(0).toUpperCase()}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-semibold text-gray-900 text-xs">
-                          {selectedEmail.fromName || selectedEmail.from}
-                        </span>
-                        <span className="text-gray-400 font-mono text-[11px]">
-                          &lt;{selectedEmail.from}&gt;
-                        </span>
-                      </div>
-                      <div className="text-gray-500 text-[11px] flex items-center gap-1.5">
-                        <span>to <span className="font-mono text-gray-700">{selectedEmail.to}</span></span>
-                        {selectedEmail.replyTo && (
-                          <>
-                            <span className="text-gray-300">•</span>
-                            <span>reply-to: <span className="font-mono text-gray-700">{selectedEmail.replyTo}</span></span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="text-right shrink-0 space-y-0.5">
-                    <div className="text-[11px] text-gray-400">
-                      {selectedEmail.date ? new Date(selectedEmail.date).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : ""}
-                    </div>
-                    {selectedEmail.status && (
-                      <span className="inline-block px-1.5 py-0.2 rounded font-semibold uppercase text-[9px] border bg-emerald-50 text-emerald-700 border-emerald-200">
-                        {selectedEmail.status}
-                      </span>
-                    )}
-                  </div>
+                {/* Right Navigation (1 of N < >) */}
+                <div className="flex items-center gap-1 text-xs text-gray-500">
+                  <span className="px-2 font-mono text-[11px]">
+                    {filteredEmails.length > 0 ? `${currentIndex + 1} of ${filteredEmails.length}` : ""}
+                  </span>
+                  <button
+                    onClick={() => {
+                      if (currentIndex > 0) openEmail(filteredEmails[currentIndex - 1].uid);
+                    }}
+                    disabled={currentIndex <= 0}
+                    className="p-1.5 rounded-full hover:bg-gray-100 disabled:opacity-25 text-gray-600 transition-colors"
+                    title="Newer"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (currentIndex >= 0 && currentIndex < filteredEmails.length - 1) {
+                        openEmail(filteredEmails[currentIndex + 1].uid);
+                      }
+                    }}
+                    disabled={currentIndex < 0 || currentIndex >= filteredEmails.length - 1}
+                    className="p-1.5 rounded-full hover:bg-gray-100 disabled:opacity-25 text-gray-600 transition-colors"
+                    title="Older"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
                 </div>
               </div>
 
-              {/* Email Content Body & Reply Flow - Full Height Scrollable */}
-              <div className="flex-1 overflow-y-auto px-6 py-5 bg-white space-y-4">
+              {/* 2. Scrollable Thread Conversation Body */}
+              <div className="flex-1 overflow-y-auto">
+                {/* Subject Header Row (Image 1) */}
+                <div className="px-8 pt-5 pb-3 bg-white flex items-center justify-between gap-4 border-b border-gray-50">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <h1 className="text-xl font-normal text-gray-900 truncate">
+                      {selectedEmail.subject || "(No Subject)"}
+                    </h1>
+                    <span className="shrink-0 px-2 py-0.5 rounded text-[11px] font-medium bg-gray-100 text-gray-600 border border-gray-200 flex items-center gap-1 cursor-default">
+                      Inbox
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 text-gray-400 shrink-0">
+                    <button
+                      onClick={() => setExpandedAll(!expandedAll)}
+                      className="p-1.5 rounded hover:bg-gray-100 hover:text-gray-700"
+                      title={expandedAll ? "Collapse all messages" : "Expand all messages"}
+                    >
+                      <ChevronsUpDown size={15} />
+                    </button>
+                    <button
+                      onClick={() => window.print()}
+                      className="p-1.5 rounded hover:bg-gray-100 hover:text-gray-700"
+                      title="Print thread"
+                    >
+                      <Printer size={15} />
+                    </button>
+                  </div>
+                </div>
+
                 {/* AI Summary Banner - Dismissible */}
                 {aiSummary && (
-                  <div className="p-3.5 rounded-xl bg-gradient-to-r from-indigo-50/90 to-purple-50/90 border border-indigo-100 text-xs text-indigo-950 animate-fade-in space-y-1.5 relative">
+                  <div className="mx-8 my-3 p-3.5 rounded-xl bg-gradient-to-r from-indigo-50/90 to-purple-50/90 border border-indigo-100 text-xs text-indigo-950 animate-fade-in space-y-1.5 relative">
                     <div className="flex items-center justify-between">
                       <div className="font-semibold flex items-center gap-1.5 text-indigo-900">
                         <Sparkles size={13} className="text-indigo-600" /> Conversation Summary
@@ -1061,59 +1210,222 @@ export default function DashboardInboxPage() {
                   </div>
                 )}
 
-                {/* Email Body HTML/Text */}
-                <div
-                  className="prose max-w-none text-sm text-gray-800 font-normal leading-relaxed min-h-[140px]"
-                  dangerouslySetInnerHTML={{ __html: selectedEmail.html || `<p>${selectedEmail.text || ""}</p>` }}
-                />
+                {/* 3. Thread Messages List (Image 1 & Image 2) */}
+                <div className="divide-y divide-gray-100">
+                  {threadMessages.map((msg: any, idx: number) => {
+                    const isLast = idx === threadMessages.length - 1;
+                    const isCollapsed = !expandedAll && !isLast && collapsedUids.has(msg.uid);
 
-                {/* AI Smart Replies Suggestions - Placed intuitively right above reply box */}
-                {aiReplies.length > 0 && (
-                  <div className="pt-6 border-t border-gray-100 space-y-2">
-                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1">
-                      <Sparkles size={11} className="text-purple-500" /> Suggested Quick Replies:
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {aiReplies.map((reply, i) => (
-                        <button
-                          key={i}
-                          onClick={() => {
-                            setReplyText(reply);
-                            setReplyOpen(true);
-                          }}
-                          className="px-3 py-1.5 rounded-full border border-purple-200 bg-purple-50/60 hover:bg-purple-100 text-xs text-purple-900 font-medium shadow-2xs transition-all text-left"
+                    if (isCollapsed) {
+                      /* Collapsed Message Card (Image 1 top message) */
+                      return (
+                        <div
+                          key={msg.uid || idx}
+                          onClick={() => toggleCollapse(msg.uid)}
+                          className="px-8 py-3 hover:bg-gray-50/70 cursor-pointer flex items-center justify-between gap-4 transition-colors group"
                         >
-                          "{reply}"
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className="w-8 h-8 rounded-full bg-gray-200 text-gray-700 flex items-center justify-center font-semibold text-xs shrink-0">
+                              {(msg.fromName || msg.from || "U").charAt(0).toUpperCase()}
+                            </div>
+                            <span className="font-semibold text-xs text-gray-900 shrink-0">
+                              {msg.fromName || msg.from}
+                            </span>
+                            <span className="text-xs text-gray-500 truncate flex-1 font-normal">
+                              {msg.text ? msg.text.slice(0, 100) : "No text preview"}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0 text-xs text-gray-400">
+                            <span>{formatGmailDate(msg.date)}</span>
+                            <Star size={14} className="text-gray-300 group-hover:text-amber-500" />
+                          </div>
+                        </div>
+                      );
+                    }
 
-                {/* Gmail-Style Reply Section */}
-                <div className="pt-4 border-t border-gray-100">
-                  {replySuccess && (
-                    <div className="mb-3 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex items-center gap-1.5 font-medium animate-fade-in">
-                      <CheckCircle2 size={14} /> Reply sent successfully!
+                    /* Expanded Message View (Image 1 & Image 2 bottom message) */
+                    return (
+                      <div key={msg.uid || idx} className="px-8 py-5 space-y-4">
+                        {/* Header Row */}
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-gray-700 to-gray-900 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs mt-0.5">
+                              {(msg.fromName || msg.from || "U").charAt(0).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-baseline gap-2">
+                                <span className="font-bold text-xs text-gray-900">
+                                  {msg.fromName || msg.from}
+                                </span>
+                                <span className="text-[11px] text-gray-400 font-mono">
+                                  &lt;{msg.from}&gt;
+                                </span>
+                              </div>
+
+                              {/* to contact v with popover details (Image 2) */}
+                              <div className="relative inline-block mt-0.5">
+                                <button
+                                  onClick={() =>
+                                    setShowDetailsUid(showDetailsUid === msg.uid ? null : msg.uid)
+                                  }
+                                  className="text-xs text-gray-500 hover:text-gray-800 flex items-center gap-0.5"
+                                >
+                                  <span>to {msg.to?.split("@")[0] || "me"}</span>
+                                  <ChevronDown size={11} className="text-gray-400" />
+                                </button>
+
+                                {/* Exact Gmail Details Popover from Image 2 */}
+                                {showDetailsUid === msg.uid && (
+                                  <div className="absolute left-0 mt-1.5 w-84 bg-white rounded-xl shadow-xl border border-gray-200 p-4 z-50 text-xs space-y-1.5 text-gray-800 animate-in fade-in">
+                                    <div className="grid grid-cols-[70px_1fr] gap-x-2 gap-y-1.5 text-xs">
+                                      <span className="text-gray-400 text-right">from:</span>
+                                      <span className="font-semibold text-gray-900 truncate">
+                                        {msg.fromName ? `${msg.fromName} ` : ""}&lt;{msg.from}&gt;
+                                      </span>
+
+                                      <span className="text-gray-400 text-right">to:</span>
+                                      <span className="text-gray-800 truncate">{msg.to}</span>
+
+                                      {msg.replyTo && (
+                                        <>
+                                          <span className="text-gray-400 text-right">reply-to:</span>
+                                          <span className="text-gray-800 truncate">{msg.replyTo}</span>
+                                        </>
+                                      )}
+
+                                      <span className="text-gray-400 text-right">date:</span>
+                                      <span className="text-gray-800">
+                                        {new Date(msg.date).toLocaleString("en-US", {
+                                          month: "short",
+                                          day: "numeric",
+                                          year: "numeric",
+                                          hour: "numeric",
+                                          minute: "2-digit",
+                                        })}
+                                      </span>
+
+                                      <span className="text-gray-400 text-right">subject:</span>
+                                      <span className="text-gray-800">{msg.subject || "(no subject)"}</span>
+
+                                      <span className="text-gray-400 text-right">mailed-by:</span>
+                                      <span className="text-gray-800">
+                                        {msg.from?.split("@")[1] || "septetlabs.in"}
+                                      </span>
+
+                                      <span className="text-gray-400 text-right">security:</span>
+                                      <span className="text-emerald-700 flex items-center gap-1 font-medium">
+                                        <ShieldCheck size={13} className="text-emerald-600" /> Standard encryption (TLS)
+                                      </span>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Right: Timestamp, Star, Quick Reply */}
+                          <div className="flex items-center gap-2 text-gray-400 text-xs shrink-0">
+                            <span className="text-[11px] text-gray-500 whitespace-nowrap">
+                              {formatGmailDate(msg.date)}
+                            </span>
+                            <button
+                              onClick={(e) => toggleStar(e, msg.uid, !!selectedEmail.isStarred)}
+                              className="p-1 hover:text-amber-500 rounded transition-colors"
+                              title="Star message"
+                            >
+                              <Star
+                                size={14}
+                                className={selectedEmail.isStarred ? "text-amber-500 fill-amber-500" : ""}
+                              />
+                            </button>
+                            <button
+                              onClick={() => {
+                                setReplyOpen(true);
+                                setReplyText("");
+                              }}
+                              className="p-1 hover:text-gray-700 rounded transition-colors"
+                              title="Reply"
+                            >
+                              <Reply size={14} />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Message Body Content */}
+                        <div
+                          className="prose max-w-none text-sm text-gray-800 font-normal leading-relaxed pl-12"
+                          dangerouslySetInnerHTML={{ __html: msg.html || `<p>${msg.text || ""}</p>` }}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* 4. Bottom Action Pills & Reply Composer (Image 1) */}
+                <div className="px-8 py-6 space-y-4">
+                  {/* AI Smart Replies Suggestions */}
+                  {aiReplies.length > 0 && (
+                    <div className="space-y-2">
+                      <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                        <Sparkles size={11} className="text-purple-500" /> Suggested Quick Replies:
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {aiReplies.map((reply, i) => (
+                          <button
+                            key={i}
+                            onClick={() => {
+                              setReplyText(reply);
+                              setReplyOpen(true);
+                            }}
+                            className="px-3.5 py-1.5 rounded-full border border-purple-200 bg-purple-50/60 hover:bg-purple-100 text-xs text-purple-900 font-medium shadow-2xs transition-all text-left"
+                          >
+                            "{reply}"
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
 
+                  {replySuccess && (
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex items-center gap-2 font-medium animate-fade-in">
+                      <CheckCircle2 size={15} /> Reply sent successfully!
+                    </div>
+                  )}
+
+                  {/* Exact Gmail Pill Buttons (Image 1) */}
                   {!replyOpen ? (
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2.5 pt-2">
                       <button
                         onClick={() => setReplyOpen(true)}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 hover:border-gray-400 text-xs font-semibold text-gray-700 shadow-2xs transition-all"
+                        className="inline-flex items-center gap-2 px-5 py-2 rounded-full border border-gray-300 bg-white hover:bg-gray-100 text-xs font-semibold text-gray-700 shadow-2xs transition-all"
                       >
-                        <Reply size={13} className="text-gray-500" />
-                        Reply to {selectedEmail.from || selectedEmail.to}
+                        <Reply size={14} className="text-gray-600" />
+                        Reply
                       </button>
-                      <span className="text-xs text-gray-400">
-                        Sending as <strong className="text-gray-700">{selectedIdentity.fromName}</strong> ({selectedIdentity.email})
-                      </span>
+                      <button
+                        onClick={() => {
+                          setReplyText(
+                            `---------- Forwarded message ---------\nFrom: ${selectedEmail.fromName || ""} <${selectedEmail.from}>\nSubject: ${selectedEmail.subject}\nTo: ${selectedEmail.to}\n\n${selectedEmail.text || ""}`
+                          );
+                          setReplyOpen(true);
+                        }}
+                        className="inline-flex items-center gap-2 px-5 py-2 rounded-full border border-gray-300 bg-white hover:bg-gray-100 text-xs font-semibold text-gray-700 shadow-2xs transition-all"
+                      >
+                        <Forward size={14} className="text-gray-600" />
+                        Forward
+                      </button>
+                      <button
+                        onClick={() => alert("Reactions active")}
+                        className="p-2 rounded-full border border-gray-300 bg-white hover:bg-gray-100 text-gray-600 shadow-2xs transition-all"
+                        title="Add reaction"
+                      >
+                        <Smile size={14} />
+                      </button>
                     </div>
                   ) : (
-                    <div className="rounded-xl border border-gray-300 bg-white shadow-sm overflow-hidden animate-in fade-in slide-in-from-bottom-2 focus-within:border-gray-900 focus-within:ring-1 focus-within:ring-gray-900 transition-all">
-                      <div className="px-3.5 py-2 bg-gray-50/90 border-b border-gray-100 flex items-center justify-between text-xs text-gray-500">
+                    /* Inline Gmail-Style Composer */
+                    <div className="rounded-2xl border border-gray-300 bg-white shadow-sm overflow-hidden animate-in fade-in focus-within:border-gray-900 focus-within:ring-1 focus-within:ring-gray-900 transition-all">
+                      <div className="px-4 py-2 bg-gray-50/90 border-b border-gray-100 flex items-center justify-between text-xs text-gray-500">
                         <span className="flex items-center gap-1.5 font-medium">
                           <Reply size={12} className="text-gray-400" />
                           Replying to <span className="font-mono text-gray-800 font-semibold">{selectedEmail.from || selectedEmail.to}</span>
@@ -1123,23 +1435,25 @@ export default function DashboardInboxPage() {
                             setReplyOpen(false);
                             setReplyText("");
                           }}
-                          className="p-1 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-200/50 transition-colors"
+                          className="p-1 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-200/50"
                           title="Discard reply"
                         >
                           <X size={14} />
                         </button>
                       </div>
+
                       <textarea
                         autoFocus
                         rows={4}
                         placeholder="Write your reply..."
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
-                        className="w-full text-xs p-3.5 bg-white focus:outline-none resize-none leading-relaxed"
+                        className="w-full text-xs p-4 bg-white focus:outline-none resize-none leading-relaxed"
                       />
-                      <div className="px-3.5 py-2.5 bg-gray-50/70 border-t border-gray-100 flex items-center justify-between">
+
+                      <div className="px-4 py-2.5 bg-gray-50/70 border-t border-gray-100 flex items-center justify-between">
                         <span className="text-[11px] text-gray-400">
-                          via &lt;{selectedIdentity.email}&gt;
+                          Sending as <strong className="text-gray-700">{selectedIdentity.fromName}</strong> &lt;{selectedIdentity.email}&gt;
                         </span>
                         <div className="flex items-center gap-2">
                           <button
@@ -1147,16 +1461,17 @@ export default function DashboardInboxPage() {
                               setReplyOpen(false);
                               setReplyText("");
                             }}
-                            className="px-2.5 py-1.5 text-xs text-gray-500 hover:text-gray-700 font-medium"
+                            className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 transition-colors"
+                            title="Discard draft"
                           >
-                            Cancel
+                            <Trash2 size={14} />
                           </button>
                           <button
                             onClick={handleSendReply}
                             disabled={sendingReply || !replyText.trim()}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-gray-900 text-white hover:bg-black disabled:opacity-40 transition-colors shadow-xs"
+                            className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold rounded-full bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-40 transition-colors shadow-xs"
                           >
-                            <Reply size={12} /> {sendingReply ? "Sending..." : "Send Reply"}
+                            <Send size={12} /> {sendingReply ? "Sending..." : "Send"}
                           </button>
                         </div>
                       </div>
