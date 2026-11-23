@@ -71,6 +71,7 @@ export default function TeamPage() {
   const [inviting, setInviting] = useState(false);
   const [inviteLink, setInviteLink] = useState("");
   const [copied, setCopied] = useState(false);
+  const [updatingMemberId, setUpdatingMemberId] = useState<string | null>(null);
 
   useEffect(() => {
     const userStr = localStorage.getItem("mf_user");
@@ -179,6 +180,35 @@ export default function TeamPage() {
     navigator.clipboard.writeText(inviteLink);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  }
+
+  async function updateMemberRole(memberId: string, newRole: string) {
+    if (!activeTeam) return;
+    setUpdatingMemberId(memberId);
+    setError("");
+    try {
+      const res = await fetch(`${API}/v1/teams/${activeTeam.id}/members/${memberId}/role`, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+          "Content-Type": "application/json",
+          "x-team-id": activeTeam.id,
+        },
+        body: JSON.stringify({ role: newRole }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setMembers((prev) =>
+          prev.map((m) => (m.id === memberId ? { ...m, role: newRole } : m))
+        );
+      } else {
+        setError(json.error ?? "Failed to update role");
+      }
+    } catch {
+      setError("Network error while updating role.");
+    } finally {
+      setUpdatingMemberId(null);
+    }
   }
 
   return (
@@ -332,9 +362,34 @@ export default function TeamPage() {
                     </div>
                   </div>
                   <div className="flex items-center justify-between sm:justify-end gap-3 pl-13 sm:pl-0">
-                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-gradient-to-tr from-gray-900 to-black text-white border-gray-800 shadow-sm">
-                      {ROLE_ICONS[member.role]} {ROLE_LABELS[member.role]}
-                    </div>
+                    {(activeTeam.role === "owner" || activeTeam.role === "admin") && member.role !== "owner" ? (
+                      <div className="relative flex items-center">
+                        <select
+                          value={member.role}
+                          disabled={updatingMemberId === member.id}
+                          onChange={(e) => updateMemberRole(member.id, e.target.value)}
+                          className="text-xs font-semibold py-1.5 pl-2.5 pr-6 rounded-lg border border-gray-300 bg-white text-gray-800 hover:border-gray-400 focus:outline-none focus:ring-1 focus:ring-black cursor-pointer shadow-2xs disabled:opacity-50 appearance-none transition-colors"
+                          title="Change team member role"
+                        >
+                          <option value="admin">Admin</option>
+                          <option value="member">Member</option>
+                          <option value="viewer">Viewer</option>
+                        </select>
+                        <div className="absolute right-2 pointer-events-none text-gray-400">
+                          {updatingMemberId === member.id ? (
+                            <RefreshCw size={11} className="animate-spin text-gray-900" />
+                          ) : (
+                            <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
+                            </svg>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-gradient-to-tr from-gray-900 to-black text-white border-gray-800 shadow-sm">
+                        {ROLE_ICONS[member.role]} {ROLE_LABELS[member.role]}
+                      </div>
+                    )}
                     {activeTeam.role === "owner" && member.role !== "owner" && (
                       <button
                         className="text-gray-400 hover:text-red-500 hover:bg-red-50 p-2 rounded-lg transition-colors shrink-0"

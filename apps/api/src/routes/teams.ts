@@ -272,16 +272,48 @@ export async function teamRoutes(app: FastifyInstance) {
     const { role } = z.object({ role: z.enum(["admin", "member", "viewer"]) }).parse(req.body);
 
     try {
-      // Only owner can change roles
+      // Check if user is owner or admin
       const isOwner = await db.execute(
         sql`SELECT 1 FROM teams WHERE id = ${id} AND owner_id = ${user.sub}`
       );
-      if (!(isOwner as any).rows?.length && !(Array.isArray(isOwner) && isOwner.length > 0)) return reply.code(403).send({ success: false, error: "Only owners can change roles" });
+      const isOwnerRows = (isOwner as any).rows || isOwner;
+      const ownerExists = Array.isArray(isOwnerRows) ? isOwnerRows.length > 0 : !!isOwnerRows?.length;
+
+      let hasPermission = ownerExists;
+      if (!hasPermission) {
+        const userRoleQuery = await db.execute(
+          sql`SELECT role FROM team_members WHERE team_id = ${id} AND user_id = ${user.sub}`
+        );
+        const userRoleRows = (userRoleQuery as any).rows || userRoleQuery;
+        const myRole = userRoleRows[0]?.role;
+        hasPermission = myRole === "owner" || myRole === "admin";
+      }
+
+      if (!hasPermission) {
+        return reply.code(403).send({ success: false, error: "Only owners and admins can change member roles" });
+      }
+
+      // Check target member: prevent modifying the team owner's role
+      const targetQuery = await db.execute(
+        sql`SELECT tm.id, tm.role, tm.user_id, t.owner_id
+            FROM team_members tm
+            JOIN teams t ON t.id = tm.team_id
+            WHERE tm.id = ${memberId} AND tm.team_id = ${id}`
+      );
+      const targetRows = (targetQuery as any).rows || targetQuery;
+      if (!targetRows.length) {
+        return reply.code(404).send({ success: false, error: "Member not found" });
+      }
+
+      const targetMember = targetRows[0];
+      if (targetMember.role === "owner" || targetMember.user_id === targetMember.owner_id) {
+        return reply.code(400).send({ success: false, error: "Cannot change the role of the team owner" });
+      }
 
       await db.execute(
         sql`UPDATE team_members SET role = ${role} WHERE id = ${memberId} AND team_id = ${id}`
       );
-      return reply.send({ success: true });
+      return reply.send({ success: true, data: { memberId, role } });
     } catch (err: any) {
       console.error("[Teams]", err);
       return reply.code(500).send({ success: false, error: "Internal server error" });
