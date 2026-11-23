@@ -440,85 +440,85 @@ export default function DashboardInboxPage() {
   // ───────────────────────────────────────────────────────────────────────────
   if (!selectedIdentity) {
     return (
-      <div className="max-w-6xl mx-auto w-full py-8 px-4 space-y-8 animate-fade-in">
+      <div className="max-w-4xl mx-auto w-full py-6 px-4 space-y-6 animate-fade-in">
         {/* Header Section */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-gray-200">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black text-white">
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-gray-900 text-white">
                 Mailboxes
               </span>
-              <span className="text-xs text-gray-500 font-medium">Native Email Delivery Engine</span>
+              <span className="text-xs text-gray-400 font-medium">Native Email Delivery Engine</span>
             </div>
-            <h1 className="text-2xl font-black tracking-tight text-gray-900 mt-1">
+            <h1 className="text-xl font-bold tracking-tight text-gray-900 mt-1">
               Select Sender Identity
             </h1>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-gray-500 mt-0.5">
               Choose an identity to open its conversation inbox, view sent and received emails, and send replies.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 shrink-0">
             {identities.length > 3 && (
               <div className="relative">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
                   type="text"
                   placeholder="Filter identities..."
                   value={identitySearch}
                   onChange={(e) => setIdentitySearch(e.target.value)}
-                  className="input text-xs pl-8 py-2 w-48 rounded-xl bg-white shadow-xs"
+                  className="input text-xs pl-7.5 py-1.5 w-40 rounded-lg bg-white shadow-xs"
                 />
               </div>
             )}
 
             <Link
               href="/dashboard/senders"
-              className="btn-primary flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-xl shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-900 text-white hover:bg-black transition-colors shadow-xs"
             >
-              <Plus size={14} /> New Sender Identity
+              <Plus size={13} /> New Sender Identity
             </Link>
           </div>
         </div>
 
         {/* Loading State */}
         {loadingIdentities ? (
-          <div className="py-20 flex flex-col items-center justify-center text-center">
-            <RefreshCw size={24} className="animate-spin text-black mb-3" />
+          <div className="py-16 flex flex-col items-center justify-center text-center">
+            <RefreshCw size={20} className="animate-spin text-gray-900 mb-2.5" />
             <p className="text-xs text-gray-400 font-medium">Loading sender identities...</p>
           </div>
         ) : identities.length === 0 ? (
           /* Empty State */
-          <div className="glass-card rounded-3xl p-12 text-center max-w-lg mx-auto border border-gray-200 shadow-sm space-y-4 bg-white">
-            <div className="w-16 h-16 rounded-3xl bg-gray-100 flex items-center justify-center mx-auto text-gray-400">
-              <Mail size={28} />
+          <div className="glass-card rounded-2xl p-8 text-center max-w-md mx-auto border border-gray-200 shadow-xs space-y-3.5 bg-white">
+            <div className="w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center mx-auto text-gray-400">
+              <Mail size={22} />
             </div>
             <div>
-              <h3 className="text-base font-bold text-gray-900">No Sender Identities Found</h3>
-              <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
+              <h3 className="text-sm font-bold text-gray-900">No Sender Identities Found</h3>
+              <p className="text-xs text-gray-500 mt-1 leading-relaxed">
                 Before you can use the inbox to send and receive emails, you need to create a sender identity under your verified domain.
               </p>
             </div>
-            <div className="pt-2">
+            <div className="pt-1">
               <Link
                 href="/dashboard/senders"
-                className="btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold rounded-xl"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg bg-gray-900 text-white hover:bg-black transition-colors"
               >
-                <Plus size={14} /> Create Sender Identity
+                <Plus size={13} /> Create Sender Identity
               </Link>
             </div>
           </div>
         ) : (
           /* Grid of Sender Identities */
-          <div className="space-y-4">
-            <div className="flex items-center justify-between text-xs text-gray-400">
-              <span className="font-bold uppercase tracking-wider">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between text-[11px] text-gray-400">
+              <span className="font-semibold uppercase tracking-wider">
                 Available Identities ({filteredIdentities.length})
               </span>
               <span>Click any mailbox to open its thread view</span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {filteredIdentities.map((identity) => {
                 const initial = (identity.fromName || identity.email || "Q").charAt(0).toUpperCase();
                 const isCopied = copiedEmail === identity.email;
@@ -527,54 +527,62 @@ export default function DashboardInboxPage() {
                   <div
                     key={identity.id}
                     onClick={() => handleSelectIdentity(identity)}
-                    className="glass-card rounded-3xl p-6 border border-gray-200 hover:border-black/60 hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer group flex flex-col justify-between space-y-5 bg-white relative overflow-hidden"
+                    className="group relative rounded-xl p-4 bg-white border border-gray-200/90 hover:border-gray-900 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between space-y-3"
                   >
-                    {/* Top ambient glow */}
-                    <div className="absolute -top-12 -right-12 w-28 h-28 bg-gradient-to-br from-gray-100 to-gray-50 rounded-full blur-xl group-hover:scale-150 transition-transform pointer-events-none" />
+                    <div className="space-y-2.5">
+                      {/* Top Row: Avatar + Name/Email + Badge */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-lg bg-gray-900 text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0 group-hover:scale-105 transition-transform">
+                            {initial}
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-bold text-gray-900 group-hover:text-black truncate leading-snug">
+                              {identity.fromName}
+                            </h3>
+                            <div className="flex items-center gap-1 mt-0.5">
+                              <span className="text-xs font-mono text-gray-500 truncate">
+                                {identity.email}
+                              </span>
+                              <button
+                                onClick={(e) => copyToClipboard(identity.email, e)}
+                                className="text-gray-400 hover:text-black transition-colors p-0.5"
+                                title="Copy email"
+                              >
+                                {isCopied ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
 
-                    <div className="space-y-4 relative z-10">
-                      <div className="flex items-start justify-between">
-                        <div className="w-14 h-14 rounded-2xl bg-black text-white flex items-center justify-center font-black text-xl shadow-md group-hover:scale-105 transition-transform">
-                          {initial}
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <ShieldCheck size={11} /> Verified
-                          </span>
-                        </div>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 shrink-0">
+                          <ShieldCheck size={10} /> Verified
+                        </span>
                       </div>
 
-                      <div>
-                        <h3 className="text-lg font-bold text-gray-900 group-hover:text-black transition-colors">
-                          {identity.fromName}
-                        </h3>
-                        <div className="flex items-center gap-1.5 mt-1">
-                          <p className="text-xs font-mono text-gray-600 truncate">
-                            {identity.email}
-                          </p>
-                          <button
-                            onClick={(e) => copyToClipboard(identity.email, e)}
-                            className="text-gray-400 hover:text-black transition-colors p-0.5"
-                            title="Copy email"
-                          >
-                            {isCopied ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
-                          </button>
-                        </div>
-                      </div>
-
+                      {/* Reply-To Routing (Compact metadata pill) */}
                       {identity.replyTo && (
-                        <div className="p-2.5 rounded-xl bg-gray-50 border border-gray-100 text-[11px] text-gray-500 space-y-0.5">
-                          <div className="font-semibold text-gray-400 text-[10px] uppercase">Reply-To Routing</div>
-                          <div className="truncate font-mono text-gray-700">{identity.replyTo}</div>
+                        <div className="flex items-center gap-1.5 text-[11px] text-gray-600 bg-gray-50/80 border border-gray-100 rounded-lg px-2.5 py-1.5">
+                          <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider shrink-0">
+                            Reply-To
+                          </span>
+                          <span className="text-gray-300">|</span>
+                          <span className="font-mono text-gray-700 truncate text-[11px]">
+                            {identity.replyTo}
+                          </span>
                         </div>
                       )}
                     </div>
 
-                    <div className="pt-4 border-t border-gray-100 flex items-center justify-between text-xs font-bold text-gray-900 group-hover:text-black relative z-10">
-                      <span>Open Identity Mailbox</span>
-                      <div className="w-7 h-7 rounded-xl bg-gray-100 group-hover:bg-black group-hover:text-white flex items-center justify-center transition-colors">
-                        <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
-                      </div>
+                    {/* Bottom Action Footer */}
+                    <div className="pt-2.5 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500 group-hover:text-gray-900 transition-colors">
+                      <span className="flex items-center gap-1.5 text-[11px]">
+                        <InboxIcon size={12} className="text-gray-400" />
+                        Open Mailbox
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-900 group-hover:translate-x-0.5 transition-transform">
+                        View Threads <ArrowRight size={12} />
+                      </span>
                     </div>
                   </div>
                 );
