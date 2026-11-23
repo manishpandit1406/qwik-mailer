@@ -595,45 +595,45 @@ export default function DashboardInboxPage() {
   }
 
   // ───────────────────────────────────────────────────────────────────────────
-  // VIEW 2: DEDICATED IDENTITY INBOX SCREEN
+  // VIEW 2: DEDICATED IDENTITY INBOX SCREEN (Gmail-Inspired Layout)
   // ───────────────────────────────────────────────────────────────────────────
   return (
-    <div className="max-w-7xl mx-auto w-full h-[calc(100vh-130px)] flex flex-col space-y-3 pb-4 animate-fade-in">
+    <div className="max-w-7xl mx-auto w-full h-[calc(100vh-115px)] flex flex-col space-y-2.5 pb-2 animate-fade-in">
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
-        {/* Left: Back + Identity Switcher Pill */}
-        <div className="flex items-center gap-2.5">
+      <div className="flex items-center justify-between gap-3 shrink-0 px-1">
+        {/* Left: Back + Identity Switcher Dropdown */}
+        <div className="flex items-center gap-2">
           <button
             onClick={handleBackToIdentities}
-            className="p-2 rounded-xl border border-gray-200 hover:bg-gray-100 text-gray-600 transition-colors"
+            className="p-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 text-gray-600 transition-colors shadow-2xs"
             title="All Mailboxes"
           >
-            <ArrowLeft size={16} />
+            <ArrowLeft size={15} />
           </button>
 
-          {/* Identity Switcher Dropdown (Positioned cleanly on the left) */}
+          {/* Identity Switcher Dropdown */}
           <div className="relative" ref={dropdownRef}>
             <button
               onClick={() => setShowDropdown(!showDropdown)}
-              className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl border border-gray-200 bg-white hover:border-gray-400 shadow-xs transition-colors"
+              className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white hover:border-gray-400 shadow-2xs transition-colors"
             >
-              <div className="w-6 h-6 rounded-lg bg-black text-white flex items-center justify-center text-xs font-bold">
+              <div className="w-5 h-5 rounded-md bg-gray-900 text-white flex items-center justify-center text-[11px] font-bold">
                 {(selectedIdentity.fromName || "Q").charAt(0).toUpperCase()}
               </div>
               <div className="text-left">
-                <div className="text-xs font-bold text-gray-900 leading-tight">
+                <div className="text-xs font-semibold text-gray-900 leading-tight">
                   {selectedIdentity.fromName}
                 </div>
-                <div className="text-[10px] font-mono text-gray-500 leading-tight">
+                <div className="text-[10px] font-mono text-gray-400 leading-tight">
                   {selectedIdentity.email}
                 </div>
               </div>
-              <ChevronDown size={13} className="text-gray-400 ml-1" />
+              <ChevronDown size={12} className="text-gray-400 ml-0.5" />
             </button>
 
             {showDropdown && (
-              <div className="absolute left-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-gray-200 p-2 z-50 animate-fade-in space-y-1">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 px-2 py-1">
+              <div className="absolute left-0 mt-1.5 w-72 bg-white rounded-xl shadow-xl border border-gray-200 p-1.5 z-50 animate-fade-in space-y-1">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 px-2 py-1">
                   Switch Mailbox Identity
                 </div>
                 {identities.map((idnt) => {
@@ -642,26 +642,26 @@ export default function DashboardInboxPage() {
                     <button
                       key={idnt.id}
                       onClick={() => handleSelectIdentity(idnt)}
-                      className={`w-full text-left px-3 py-2 rounded-xl text-xs flex items-center justify-between transition-colors ${
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between transition-colors ${
                         isCurrent
-                          ? "bg-black text-white font-semibold"
+                          ? "bg-gray-900 text-white font-medium"
                           : "hover:bg-gray-100 text-gray-800"
                       }`}
                     >
                       <div className="truncate pr-2">
-                        <div className="font-bold">{idnt.fromName}</div>
+                        <div className="font-semibold leading-snug">{idnt.fromName}</div>
                         <div className={`text-[10px] font-mono truncate ${isCurrent ? "text-gray-300" : "text-gray-400"}`}>
                           {idnt.email}
                         </div>
                       </div>
-                      {isCurrent && <Check size={14} className="shrink-0" />}
+                      {isCurrent && <Check size={13} className="shrink-0" />}
                     </button>
                   );
                 })}
                 <div className="border-t border-gray-100 pt-1 mt-1">
                   <button
                     onClick={handleBackToIdentities}
-                    className="w-full text-left px-3 py-2 rounded-xl text-xs text-gray-600 hover:text-black hover:bg-gray-50 flex items-center gap-2 font-medium"
+                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-gray-600 hover:text-black hover:bg-gray-50 flex items-center gap-1.5 font-medium"
                   >
                     <Layers size={13} /> View All Mailboxes Overview
                   </button>
@@ -675,71 +675,71 @@ export default function DashboardInboxPage() {
         <div className="flex items-center gap-2">
           <button
             onClick={fetchEmails}
-            className="btn-secondary p-2 flex items-center justify-center rounded-xl"
+            className="p-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 text-gray-600 transition-colors shadow-2xs"
             title="Refresh mailbox"
           >
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+            <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
           </button>
 
           <button
             onClick={() => setShowComposeModal(true)}
-            className="btn-primary flex items-center gap-1.5 px-4 py-2 text-xs rounded-xl font-bold shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-900 text-white hover:bg-black transition-colors shadow-xs"
           >
-            <Send size={13} /> Compose
+            <Send size={12} /> Compose
           </button>
         </div>
       </div>
 
-      {/* Main Mail Container (3-Column Layout with Collapsible Folder Sidebar) */}
-      <div className="glass-card flex-1 rounded-2xl overflow-hidden flex border border-gray-200 shadow-sm min-h-0 bg-white">
-        {/* Left Column: Folders (Collapsible like Main Sidebar) */}
+      {/* Main Mail Container (3-Column Layout with Clean Gmail-like Structure) */}
+      <div className="flex-1 rounded-xl overflow-hidden flex border border-gray-200 bg-white shadow-2xs min-h-0">
+        {/* Left Column: Folders (Gmail Sidebar Style) */}
         <aside
-          className={`border-r border-gray-200/80 bg-gray-50/70 shrink-0 flex flex-col justify-between transition-all duration-300 ease-in-out ${
-            sidebarCollapsed ? "w-16 p-2" : "w-52 p-3"
+          className={`border-r border-gray-200 bg-gray-50/60 shrink-0 flex flex-col justify-between transition-all duration-200 ease-in-out ${
+            sidebarCollapsed ? "w-14 p-1.5" : "w-48 p-2.5"
           }`}
         >
           <div className="space-y-2">
-            {/* Collapse / Expand Toggle Button */}
-            <div className={`flex items-center ${sidebarCollapsed ? "justify-center" : "justify-between px-1"} pb-1`}>
+            {/* Collapse Toggle */}
+            <div className={`flex items-center ${sidebarCollapsed ? "justify-center" : "justify-between px-1.5"} py-0.5`}>
               {!sidebarCollapsed && (
                 <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">
-                  Folders
+                  Mailbox
                 </span>
               )}
               <button
                 onClick={toggleSidebarCollapse}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-200/60 transition-colors"
+                className="p-1 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-200/50 transition-colors"
                 title={sidebarCollapsed ? "Expand folders sidebar" : "Collapse folders sidebar"}
               >
-                {sidebarCollapsed ? <PanelLeft size={16} /> : <PanelLeftClose size={16} />}
+                {sidebarCollapsed ? <PanelLeft size={14} /> : <PanelLeftClose size={14} />}
               </button>
             </div>
 
-            {/* Folder Buttons */}
-            <div className="space-y-1">
-              {/* All Mail / Inbox */}
+            {/* Folder Navigation */}
+            <div className="space-y-0.5">
+              {/* All Mail */}
               <button
                 onClick={() => setFolder("INBOX")}
                 title={sidebarCollapsed ? `All Mail (${emails.length})` : undefined}
-                className={`w-full flex items-center rounded-xl text-xs font-medium transition-colors ${
+                className={`w-full flex items-center rounded-lg text-xs transition-colors ${
                   sidebarCollapsed
-                    ? "justify-center h-10 w-10 mx-auto relative"
-                    : "justify-between px-3 py-2"
+                    ? "justify-center h-8 w-8 mx-auto relative"
+                    : "justify-between px-2.5 py-1.5"
                 } ${
                   folder === "INBOX"
-                    ? "bg-black text-white font-semibold shadow-xs"
-                    : "text-gray-600 hover:bg-gray-200/60 hover:text-gray-900"
+                    ? "bg-gray-200/80 text-gray-900 font-semibold"
+                    : "text-gray-600 hover:bg-gray-100 hover:text-gray-900 font-medium"
                 }`}
               >
-                <div className="flex items-center gap-2.5">
-                  <InboxIcon size={15} className={folder === "INBOX" ? "text-white" : "text-gray-500"} />
+                <div className="flex items-center gap-2">
+                  <InboxIcon size={14} className={folder === "INBOX" ? "text-gray-900" : "text-gray-500"} />
                   {!sidebarCollapsed && <span>All Mail</span>}
                 </div>
                 {emails.length > 0 && folder === "INBOX" && (
                   sidebarCollapsed ? (
-                    <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400" />
+                    <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-blue-600" />
                   ) : (
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white/20 text-white">
+                    <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-gray-300/80 text-gray-800">
                       {emails.length}
                     </span>
                   )
@@ -750,18 +750,18 @@ export default function DashboardInboxPage() {
               <button
                 onClick={() => setFolder("sent")}
                 title={sidebarCollapsed ? "Sent" : undefined}
-                className={`w-full flex items-center rounded-xl text-xs font-medium transition-colors ${
+                className={`w-full flex items-center rounded-lg text-xs transition-colors ${
                   sidebarCollapsed
-                    ? "justify-center h-10 w-10 mx-auto relative"
-                    : "justify-between px-3 py-2"
+                    ? "justify-center h-8 w-8 mx-auto relative"
+                    : "justify-between px-2.5 py-1.5"
                 } ${
                   folder === "sent"
-                    ? "bg-black text-white font-semibold shadow-xs"
-                    : "text-gray-600 hover:bg-gray-200/60 hover:text-gray-900"
+                    ? "bg-gray-200/80 text-gray-900 font-semibold"
+                    : "text-gray-600 hover:bg-gray-100 hover:text-gray-900 font-medium"
                 }`}
               >
-                <div className="flex items-center gap-2.5">
-                  <Send size={15} className={folder === "sent" ? "text-white" : "text-gray-500"} />
+                <div className="flex items-center gap-2">
+                  <Send size={14} className={folder === "sent" ? "text-gray-900" : "text-gray-500"} />
                   {!sidebarCollapsed && <span>Sent</span>}
                 </div>
               </button>
@@ -770,18 +770,18 @@ export default function DashboardInboxPage() {
               <button
                 onClick={() => setFolder("received")}
                 title={sidebarCollapsed ? "Received" : undefined}
-                className={`w-full flex items-center rounded-xl text-xs font-medium transition-colors ${
+                className={`w-full flex items-center rounded-lg text-xs transition-colors ${
                   sidebarCollapsed
-                    ? "justify-center h-10 w-10 mx-auto relative"
-                    : "justify-between px-3 py-2"
+                    ? "justify-center h-8 w-8 mx-auto relative"
+                    : "justify-between px-2.5 py-1.5"
                 } ${
                   folder === "received"
-                    ? "bg-black text-white font-semibold shadow-xs"
-                    : "text-gray-600 hover:bg-gray-200/60 hover:text-gray-900"
+                    ? "bg-gray-200/80 text-gray-900 font-semibold"
+                    : "text-gray-600 hover:bg-gray-100 hover:text-gray-900 font-medium"
                 }`}
               >
-                <div className="flex items-center gap-2.5">
-                  <Mail size={15} className={folder === "received" ? "text-white" : "text-gray-500"} />
+                <div className="flex items-center gap-2">
+                  <Mail size={14} className={folder === "received" ? "text-gray-900" : "text-gray-500"} />
                   {!sidebarCollapsed && <span>Received</span>}
                 </div>
               </button>
@@ -790,20 +790,20 @@ export default function DashboardInboxPage() {
               <button
                 onClick={() => setFolder("starred")}
                 title={sidebarCollapsed ? "Starred" : undefined}
-                className={`w-full flex items-center rounded-xl text-xs font-medium transition-colors ${
+                className={`w-full flex items-center rounded-lg text-xs transition-colors ${
                   sidebarCollapsed
-                    ? "justify-center h-10 w-10 mx-auto relative"
-                    : "justify-between px-3 py-2"
+                    ? "justify-center h-8 w-8 mx-auto relative"
+                    : "justify-between px-2.5 py-1.5"
                 } ${
                   folder === "starred"
-                    ? "bg-black text-white font-semibold shadow-xs"
-                    : "text-gray-600 hover:bg-gray-200/60 hover:text-gray-900"
+                    ? "bg-gray-200/80 text-gray-900 font-semibold"
+                    : "text-gray-600 hover:bg-gray-100 hover:text-gray-900 font-medium"
                 }`}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
                   <Star
-                    size={15}
-                    className={folder === "starred" ? "text-amber-400 fill-amber-400" : "text-gray-500"}
+                    size={14}
+                    className={folder === "starred" ? "text-amber-500 fill-amber-500" : "text-gray-500"}
                   />
                   {!sidebarCollapsed && <span>Starred</span>}
                 </div>
@@ -811,18 +811,11 @@ export default function DashboardInboxPage() {
             </div>
           </div>
 
-          {/* Bottom Active Mailbox Pill */}
-          {sidebarCollapsed ? (
-            <div
-              className="w-10 h-10 mx-auto rounded-xl bg-black text-white flex items-center justify-center text-xs font-bold shadow-xs cursor-pointer"
-              title={`Active Mailbox: ${selectedIdentity.fromName} <${selectedIdentity.email}>`}
-            >
-              {(selectedIdentity.fromName || "Q").charAt(0).toUpperCase()}
-            </div>
-          ) : (
-            <div className="p-3 bg-white border border-gray-200 rounded-xl text-xs shadow-xs space-y-1">
-              <div className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Sending As</div>
-              <div className="font-bold text-gray-900 truncate">
+          {/* Bottom Active Mailbox Mini Pill */}
+          {!sidebarCollapsed && (
+            <div className="p-2 rounded-lg bg-white border border-gray-200 text-xs shadow-2xs space-y-0.5">
+              <div className="text-[9px] uppercase font-bold text-gray-400 tracking-wider">Active Mailbox</div>
+              <div className="font-semibold text-gray-900 truncate text-[11px]">
                 {selectedIdentity.fromName}
               </div>
               <div className="text-[10px] font-mono text-gray-500 truncate">
@@ -833,40 +826,40 @@ export default function DashboardInboxPage() {
         </aside>
 
         {/* Center Thread List Column */}
-        <div className="w-80 md:w-96 border-r border-gray-200/80 flex flex-col bg-white shrink-0 min-h-0">
+        <div className="w-80 lg:w-88 border-r border-gray-200 flex flex-col bg-white shrink-0 min-h-0">
           {/* Search Header */}
-          <div className="p-3 border-b border-gray-100 bg-gray-50/40">
+          <div className="p-2.5 border-b border-gray-100 bg-gray-50/40">
             <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
-                placeholder="Search subject, recipient, email..."
+                placeholder="Search mail..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="input text-xs pl-8 pr-7 py-1.5 w-full bg-white rounded-xl"
+                className="w-full text-xs pl-7.5 pr-7 py-1.5 bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-gray-900 focus:ring-1 focus:ring-gray-900 shadow-2xs transition-all"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery("")}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
                 >
-                  <X size={13} />
+                  <X size={12} />
                 </button>
               )}
             </div>
           </div>
 
-          {/* Thread Cards List */}
+          {/* Thread Rows List */}
           <div className="flex-1 overflow-y-auto divide-y divide-gray-100">
             {loading ? (
               <div className="p-8 text-center text-xs text-gray-400">
-                <RefreshCw size={16} className="animate-spin mx-auto mb-2 text-black" />
+                <RefreshCw size={14} className="animate-spin mx-auto mb-2 text-gray-900" />
                 Loading conversations...
               </div>
             ) : filteredEmails.length === 0 ? (
-              <div className="p-8 text-center text-xs text-gray-400 space-y-2">
-                <InboxIcon size={28} className="mx-auto text-gray-300" />
-                <p className="font-semibold text-gray-700">No emails in this view</p>
+              <div className="p-8 text-center text-xs text-gray-400 space-y-1.5">
+                <InboxIcon size={24} className="mx-auto text-gray-300" />
+                <p className="font-semibold text-gray-700">No emails found</p>
                 <p className="text-[11px] text-gray-400 max-w-xs mx-auto">
                   Messages sent from or addressed to <span className="font-mono text-gray-600">{selectedIdentity.email}</span> will appear here.
                 </p>
@@ -880,34 +873,35 @@ export default function DashboardInboxPage() {
                   <div
                     key={item.uid}
                     onClick={() => openEmail(item.uid)}
-                    className={`w-full text-left p-3.5 transition-all cursor-pointer relative group ${
+                    className={`w-full text-left px-3 py-2.5 transition-colors cursor-pointer relative group ${
                       isSelected
-                        ? "bg-gray-100 border-l-4 border-black"
-                        : "hover:bg-gray-50"
+                        ? "bg-blue-50/70 border-l-3 border-blue-600"
+                        : "hover:bg-gray-50/80"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1 mb-1">
+                    {/* Row 1: Sender / Recipient + Date */}
+                    <div className="flex items-center justify-between gap-1 mb-0.5">
                       <div className="flex items-center gap-1.5 min-w-0 flex-1">
                         <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                             isOutbound ? "bg-blue-500" : "bg-emerald-500"
                           }`}
-                          title={isOutbound ? "Sent from this identity" : "Received"}
+                          title={isOutbound ? "Sent" : "Received"}
                         />
-                        <span className="font-bold text-xs text-gray-900 truncate">
+                        <span className="font-semibold text-xs text-gray-900 truncate">
                           {isOutbound
                             ? `To: ${item.to || "Recipient"}`
                             : `From: ${item.fromName || item.from || "Sender"}`}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-1 shrink-0">
                         <button
                           onClick={(e) => toggleStar(e, item.uid, !!item.isStarred)}
                           className="text-gray-300 hover:text-amber-500 transition-colors p-0.5"
                         >
                           <Star
-                            size={13}
+                            size={12}
                             className={item.isStarred ? "text-amber-500 fill-amber-500" : ""}
                           />
                         </button>
@@ -920,15 +914,17 @@ export default function DashboardInboxPage() {
                       </div>
                     </div>
 
-                    <div className="font-semibold text-xs text-gray-800 truncate mb-1">
+                    {/* Row 2: Subject */}
+                    <div className="font-medium text-xs text-gray-800 truncate mb-1">
                       {item.subject || "(No subject)"}
                     </div>
 
+                    {/* Row 3: Status micro-badges + time */}
                     <div className="flex items-center justify-between text-[10px] text-gray-400 mt-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
                         {item.status && (
                           <span
-                            className={`px-1.5 py-0.5 rounded font-semibold uppercase text-[9px] ${
+                            className={`px-1.5 py-0.2 rounded font-semibold uppercase text-[9px] ${
                               item.status === "delivered"
                                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                 : item.status === "queued"
@@ -943,13 +939,13 @@ export default function DashboardInboxPage() {
                         )}
 
                         {item.openCount && item.openCount > 0 ? (
-                          <span className="text-blue-600 font-medium flex items-center gap-0.5">
+                          <span className="text-blue-600 font-medium flex items-center gap-0.5 text-[10px]">
                             <Eye size={10} /> Opened
                           </span>
                         ) : null}
                       </div>
 
-                      <span className="text-[10px] text-gray-400">
+                      <span className="text-[10px] text-gray-400 font-mono">
                         {new Date(item.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       </span>
                     </div>
@@ -960,7 +956,7 @@ export default function DashboardInboxPage() {
           </div>
         </div>
 
-        {/* Right Column: Email Reader & Reply */}
+        {/* Right Column: Gmail-Style Email Reader & Conversation */}
         <div className="flex-1 flex flex-col bg-white overflow-hidden min-h-0">
           {bodyLoading ? (
             <div className="flex-1 flex items-center justify-center">
@@ -968,93 +964,93 @@ export default function DashboardInboxPage() {
             </div>
           ) : selectedEmail ? (
             <div className="flex-1 flex flex-col h-full overflow-hidden">
-              {/* Reader Header */}
-              <div className="p-5 border-b border-gray-100 shrink-0 bg-white space-y-3">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1.5">
-                    <h2 className="text-xl font-black text-gray-900 leading-snug">
-                      {selectedEmail.subject || "(No Subject)"}
-                    </h2>
+              {/* Header / Subject Bar */}
+              <div className="px-6 py-4 border-b border-gray-100 shrink-0 bg-white">
+                <div className="flex items-start justify-between gap-4 mb-3">
+                  <h2 className="text-lg font-bold text-gray-900 leading-snug">
+                    {selectedEmail.subject || "(No Subject)"}
+                  </h2>
 
-                    <div className="text-xs text-gray-600 space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-gray-400 font-medium w-14">From:</span>
-                        <span className="font-bold text-gray-900">
-                          {selectedEmail.fromName ? `${selectedEmail.fromName} ` : ""}
+                  {/* AI Quick Actions */}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={generateAiSummary}
+                      disabled={aiLoading}
+                      className="px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50/60 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+                    >
+                      <Sparkles size={12} /> {aiLoading ? "Thinking..." : "AI Summary"}
+                    </button>
+                    <button
+                      onClick={generateAiReplies}
+                      disabled={aiLoading}
+                      className="px-2.5 py-1 rounded-lg border border-purple-200 bg-purple-50/60 text-purple-700 hover:bg-purple-100 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+                    >
+                      <Sparkles size={12} /> Smart Replies
+                    </button>
+                  </div>
+                </div>
+
+                {/* Gmail-Style Sender Details Row */}
+                <div className="flex items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-gray-700 to-gray-900 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
+                      {(selectedEmail.fromName || selectedEmail.from || "S").charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-semibold text-gray-900">
+                          {selectedEmail.fromName || selectedEmail.from}
                         </span>
-                        <span className="font-mono text-gray-600 text-[11px]">
+                        <span className="text-gray-400 font-mono text-[11px]">
                           &lt;{selectedEmail.from}&gt;
                         </span>
                       </div>
-
-                      <div className="flex items-center gap-2">
-                        <span className="text-gray-400 font-medium w-14">To:</span>
-                        <span className="font-mono text-gray-800 text-[11px]">{selectedEmail.to}</span>
-                      </div>
-
-                      {selectedEmail.replyTo && (
-                        <div className="flex items-center gap-2">
-                          <span className="text-gray-400 font-medium w-14">Reply-To:</span>
-                          <span className="font-mono text-gray-600 text-[11px]">{selectedEmail.replyTo}</span>
-                        </div>
-                      )}
-
-                      <div className="flex items-center gap-3 pt-1 text-[11px] text-gray-400">
-                        <span className="flex items-center gap-1">
-                          <Clock size={11} />
-                          {selectedEmail.date ? new Date(selectedEmail.date).toLocaleString() : ""}
-                        </span>
-
-                        {selectedEmail.status && (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold uppercase text-[9px] border border-emerald-200">
-                            {selectedEmail.status}
-                          </span>
+                      <div className="text-gray-500 text-[11px] flex items-center gap-1.5 mt-0.5">
+                        <span>to <span className="font-mono text-gray-700">{selectedEmail.to}</span></span>
+                        {selectedEmail.replyTo && (
+                          <>
+                            <span className="text-gray-300">•</span>
+                            <span>reply-to: <span className="font-mono text-gray-700">{selectedEmail.replyTo}</span></span>
+                          </>
                         )}
                       </div>
                     </div>
                   </div>
 
-                  {/* AI Quick Actions */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={generateAiSummary}
-                      disabled={aiLoading}
-                      className="px-3 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs"
-                    >
-                      <Sparkles size={13} /> {aiLoading ? "Thinking..." : "AI Summary"}
-                    </button>
-                    <button
-                      onClick={generateAiReplies}
-                      disabled={aiLoading}
-                      className="px-3 py-1.5 rounded-xl border border-purple-200 bg-purple-50/70 text-purple-700 hover:bg-purple-100 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs"
-                    >
-                      <Sparkles size={13} /> Smart Replies
-                    </button>
+                  <div className="text-right shrink-0 space-y-0.5">
+                    <div className="text-[11px] text-gray-400">
+                      {selectedEmail.date ? new Date(selectedEmail.date).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : ""}
+                    </div>
+                    {selectedEmail.status && (
+                      <span className="inline-block px-1.5 py-0.2 rounded-full bg-emerald-50 text-emerald-700 font-semibold uppercase text-[9px] border border-emerald-200">
+                        {selectedEmail.status}
+                      </span>
+                    )}
                   </div>
                 </div>
 
                 {/* AI Summary Banner */}
                 {aiSummary && (
-                  <div className="p-3.5 rounded-2xl bg-gradient-to-r from-indigo-50/90 to-purple-50/90 border border-indigo-100 text-xs text-indigo-950 animate-fade-in space-y-1">
-                    <div className="font-bold flex items-center gap-1.5 text-indigo-900">
-                      <Sparkles size={14} className="text-indigo-600" /> AI Conversation Summary
+                  <div className="mt-3 p-3 rounded-xl bg-indigo-50/80 border border-indigo-100 text-xs text-indigo-950 animate-fade-in space-y-1">
+                    <div className="font-semibold flex items-center gap-1.5 text-indigo-900">
+                      <Sparkles size={13} className="text-indigo-600" /> Conversation Summary
                     </div>
-                    <p className="leading-relaxed whitespace-pre-wrap">{aiSummary}</p>
+                    <p className="leading-relaxed whitespace-pre-wrap text-[11px]">{aiSummary}</p>
                   </div>
                 )}
 
                 {/* AI Smart Replies Suggestions */}
                 {aiReplies.length > 0 && (
-                  <div className="space-y-1.5 pt-1">
-                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                      Suggested Quick Responses:
+                  <div className="mt-2.5 space-y-1">
+                    <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
+                      Quick Responses:
                     </span>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-1.5">
                       {aiReplies.map((reply, i) => (
                         <button
                           key={i}
                           onClick={() => setReplyText(reply)}
-                          className="px-3 py-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs text-gray-700 font-medium shadow-xs transition-all text-left"
+                          className="px-2.5 py-1 rounded-lg border border-gray-200 bg-gray-50 hover:bg-white text-xs text-gray-700 font-medium shadow-2xs transition-all text-left"
                         >
                           "{reply}"
                         </button>
@@ -1065,38 +1061,47 @@ export default function DashboardInboxPage() {
               </div>
 
               {/* Email Content Body */}
-              <div className="flex-1 overflow-y-auto p-6 bg-white">
+              <div className="flex-1 overflow-y-auto px-6 py-6 bg-white">
                 <div
                   className="prose max-w-none text-sm text-gray-800 font-normal leading-relaxed"
                   dangerouslySetInnerHTML={{ __html: selectedEmail.html || `<p>${selectedEmail.text || ""}</p>` }}
                 />
               </div>
 
-              {/* Quick Reply Box */}
-              <div className="p-4 border-t border-gray-100 bg-gray-50/70 shrink-0 space-y-2">
+              {/* Framed Gmail-Style Reply Box */}
+              <div className="p-4 border-t border-gray-100 bg-gray-50/50 shrink-0">
                 {replySuccess && (
-                  <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex items-center gap-2 font-medium">
-                    <CheckCircle2 size={14} /> Reply sent successfully!
+                  <div className="mb-2 p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex items-center gap-1.5 font-medium">
+                    <CheckCircle2 size={13} /> Reply sent successfully!
                   </div>
                 )}
-                <div>
+                <div className="rounded-xl border border-gray-200 bg-white shadow-2xs focus-within:border-gray-900 focus-within:ring-1 focus-within:ring-gray-900 transition-all overflow-hidden">
+                  <div className="px-3 py-1.5 bg-gray-50/80 border-b border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
+                    <span className="flex items-center gap-1 font-medium">
+                      <Reply size={12} className="text-gray-400" />
+                      Reply to <span className="font-mono text-gray-700">{selectedEmail.from || selectedEmail.to}</span>
+                    </span>
+                    <span className="text-[10px] text-gray-400">
+                      As: <strong className="text-gray-700">{selectedIdentity.fromName}</strong>
+                    </span>
+                  </div>
                   <textarea
                     rows={3}
-                    placeholder={`Reply to ${selectedEmail.from || selectedEmail.to}...`}
+                    placeholder="Write your reply..."
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
-                    className="input w-full text-xs p-3 rounded-xl bg-white shadow-xs resize-none"
+                    className="w-full text-xs p-3 bg-white focus:outline-none resize-none leading-relaxed"
                   />
-                  <div className="flex items-center justify-between mt-2">
-                    <span className="text-[11px] text-gray-500">
-                      Replying as: <strong className="text-gray-900">{selectedIdentity.fromName}</strong> &lt;{selectedIdentity.email}&gt;
+                  <div className="px-3 py-2 bg-gray-50/50 border-t border-gray-100 flex items-center justify-between">
+                    <span className="text-[10px] text-gray-400">
+                      via &lt;{selectedIdentity.email}&gt;
                     </span>
                     <button
                       onClick={handleSendReply}
                       disabled={sendingReply || !replyText.trim()}
-                      className="btn-primary flex items-center gap-1.5 px-4 py-1.5 text-xs rounded-xl font-bold shadow-xs"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-900 text-white hover:bg-black disabled:opacity-40 transition-colors shadow-2xs"
                     >
-                      <Reply size={13} /> {sendingReply ? "Sending..." : "Send Reply"}
+                      <Reply size={12} /> {sendingReply ? "Sending..." : "Send Reply"}
                     </button>
                   </div>
                 </div>
@@ -1104,10 +1109,10 @@ export default function DashboardInboxPage() {
             </div>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-gray-400">
-              <Mail size={40} className="text-gray-200 mb-3" />
-              <p className="text-sm font-bold text-gray-800 mb-1">No conversation selected</p>
-              <p className="text-xs text-gray-400 max-w-sm">
-                Choose an email from the left thread list to view its contents, generate AI summaries, and reply as {selectedIdentity.fromName}.
+              <Mail size={32} className="text-gray-300 mb-2" />
+              <p className="text-sm font-semibold text-gray-800">No conversation selected</p>
+              <p className="text-xs text-gray-400 max-w-xs mt-0.5">
+                Select an email from the list to view the full message, generate AI summaries, and send replies.
               </p>
             </div>
           )}
