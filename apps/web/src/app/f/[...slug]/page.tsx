@@ -233,6 +233,41 @@ export default function HostedFormPage() {
   const [formData, setFormData] = useState<Record<string, any>>({});
   const fontInjectedRef = useRef<string | null>(null);
 
+  // Auto-Save Draft to LocalStorage
+  const [autoSaveStatus, setAutoSaveStatus] = useState<"saved" | "saving">("saved");
+  const isDraftLoadedRef = useRef(false);
+
+  // Restore draft from localStorage on load
+  useEffect(() => {
+    if (!id || typeof window === "undefined" || isDraftLoadedRef.current) return;
+    try {
+      const savedDraft = localStorage.getItem(`qm_form_draft_${id}`);
+      if (savedDraft) {
+        const parsed = JSON.parse(savedDraft);
+        if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) {
+          setFormData(parsed);
+        }
+      }
+    } catch {}
+    isDraftLoadedRef.current = true;
+  }, [id]);
+
+  // Debounced auto-save draft to localStorage whenever formData changes
+  useEffect(() => {
+    if (!id || typeof window === "undefined" || !isDraftLoadedRef.current) return;
+    if (Object.keys(formData).length === 0) return;
+
+    setAutoSaveStatus("saving");
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(`qm_form_draft_${id}`, JSON.stringify(formData));
+        setAutoSaveStatus("saved");
+      } catch {}
+    }, 450);
+
+    return () => clearTimeout(timer);
+  }, [formData, id]);
+
   const isSeptet = useMemo(() => {
     if (typeof window === "undefined") return false;
     return (
@@ -626,6 +661,7 @@ export default function HostedFormPage() {
         setSuccess(true);
         if (typeof window !== "undefined") {
           sessionStorage.removeItem(`qm_form_session_${id}`);
+          localStorage.removeItem(`qm_form_draft_${id}`);
         }
       } else {
         setError(json.error || "Failed to submit form");
@@ -940,10 +976,11 @@ export default function HostedFormPage() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Google Respondent Banner (Simple unboxed left alignment) */}
+              {/* Google Respondent Banner (Left-aligned info + Right-aligned Switch Account & Auto-Save) */}
               {requiresGoogle && respondent && (
-                <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs pb-3 border-b border-gray-100/90 animate-fade-up">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="mb-6 flex items-start justify-between gap-3 text-xs pb-3 border-b border-gray-100/90 animate-fade-up">
+                  {/* Left: Respondent Info */}
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     {respondent.picture ? (
                       <img
                         src={respondent.picture}
@@ -957,39 +994,85 @@ export default function HostedFormPage() {
                     )}
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-gray-900 font-semibold text-xs sm:text-sm">
+                        <span className="text-gray-900 font-semibold text-xs sm:text-sm truncate">
                           {respondent.email}
                         </span>
                         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
                           <CheckCircle2 size={10} className="text-emerald-600" /> Verified
                         </span>
-                        <button
-                          type="button"
-                          onClick={handleSignOutRespondent}
-                          className="text-xs text-indigo-600 hover:text-indigo-800 hover:underline font-medium cursor-pointer shrink-0 ml-1"
-                        >
-                          Switch account
-                        </button>
                       </div>
                       <div className="text-gray-500 text-[11px] mt-0.5">
                         Google account recorded on submission
                       </div>
                     </div>
                   </div>
+
+                  {/* Right: Switch account & Auto-Save status (Google Forms style) */}
+                  <div className="flex flex-col items-end shrink-0 gap-1 text-right">
+                    <button
+                      type="button"
+                      onClick={handleSignOutRespondent}
+                      className="text-xs text-indigo-600 hover:text-indigo-800 hover:underline font-medium cursor-pointer"
+                    >
+                      Switch account
+                    </button>
+                    <div className="flex items-center gap-1 text-[11px] text-gray-400 select-none">
+                      {autoSaveStatus === "saving" ? (
+                        <>
+                          <RefreshCw size={11} className="text-indigo-500 animate-spin shrink-0" />
+                          <span className="text-indigo-600 font-medium">Saving...</span>
+                        </>
+                      ) : (
+                        <>
+                          <svg className="w-3.5 h-3.5 text-gray-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+                            <path d="m9 13 2 2 4-4" />
+                          </svg>
+                          <span>Draft saved</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
 
-              {/* In Preview mode without actual respondent: Show mock verified badge */}
+              {/* In Preview mode without actual respondent: Show mock verified badge & auto-save */}
               {requiresGoogle && !respondent && isPreview && (
-                <div className="mb-4 flex items-center gap-2 text-xs text-gray-500 pb-3 border-b border-gray-100 animate-fade-up">
-                  <GoogleIcon className="w-4 h-4 shrink-0" />
-                  <span className="text-xs text-gray-700 font-medium">Google Sign-In Enabled</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    Verified
-                  </span>
-                  <span className="text-[10px] font-mono text-gray-400 font-semibold uppercase ml-auto">
-                    Preview
-                  </span>
+                <div className="mb-4 flex items-center justify-between gap-2 text-xs text-gray-500 pb-3 border-b border-gray-100 animate-fade-up">
+                  <div className="flex items-center gap-2">
+                    <GoogleIcon className="w-4 h-4 shrink-0" />
+                    <span className="text-xs text-gray-700 font-medium">Google Sign-In Enabled</span>
+                    <span className="px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      Verified
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 text-[11px] text-gray-400">
+                    <svg className="w-3.5 h-3.5 text-gray-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+                      <path d="m9 13 2 2 4-4" />
+                    </svg>
+                    <span>Draft saved</span>
+                  </div>
+                </div>
+              )}
+
+              {/* For forms without Google account: Show top-right Auto-Save status */}
+              {!requiresGoogle && Object.keys(formData).length > 0 && (
+                <div className="mb-4 flex items-center justify-end gap-1.5 text-[11px] text-gray-400 pb-2 border-b border-gray-100 select-none">
+                  {autoSaveStatus === "saving" ? (
+                    <>
+                      <RefreshCw size={11} className="text-indigo-500 animate-spin shrink-0" />
+                      <span className="text-indigo-600 font-medium">Saving...</span>
+                    </>
+                  ) : (
+                    <>
+                      <svg className="w-3.5 h-3.5 text-gray-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+                        <path d="m9 13 2 2 4-4" />
+                      </svg>
+                      <span>Draft saved</span>
+                    </>
+                  )}
                 </div>
               )}
 
