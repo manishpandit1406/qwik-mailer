@@ -353,7 +353,10 @@ export async function teamRoutes(app: FastifyInstance) {
   app.patch("/:id", { preHandler: [authenticate, requireTeamRole(["owner", "admin"])] }, async (req, reply) => {
     const user = req.user as { sub: string };
     const { id } = req.params as { id: string };
-    const { name } = z.object({ name: z.string().min(1).max(100) }).parse(req.body);
+    const { name, slug } = z.object({
+      name: z.string().min(1).max(100).optional(),
+      slug: z.string().min(2).max(100).optional(),
+    }).parse(req.body);
 
     try {
       const isOwner = await db.execute(
@@ -363,10 +366,40 @@ export async function teamRoutes(app: FastifyInstance) {
         return reply.code(403).send({ success: false, error: "Only owners can update team settings" });
       }
 
-      await db.execute(
-        sql`UPDATE teams SET name = ${name} WHERE id = ${id}`
-      );
-      return reply.send({ success: true });
+      let cleanSlug: string | undefined;
+      if (slug) {
+        cleanSlug = slug.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        if (cleanSlug.length < 2) {
+          return reply.code(400).send({ success: false, error: "Project slug must be at least 2 characters." });
+        }
+        // Check uniqueness across teams
+        const existing = await db.execute(
+          sql`SELECT id FROM teams WHERE slug = ${cleanSlug} AND id != ${id}`
+        );
+        const existingRows = (existing as any).rows || existing;
+        if (Array.isArray(existingRows) ? existingRows.length > 0 : !!existingRows?.length) {
+          return reply.code(400).send({
+            success: false,
+            error: "This Project ID / Slug is already in use by another project. Please choose another unique identifier.",
+          });
+        }
+      }
+
+      if (name && cleanSlug) {
+        await db.execute(
+          sql`UPDATE teams SET name = ${name}, slug = ${cleanSlug} WHERE id = ${id}`
+        );
+      } else if (name) {
+        await db.execute(
+          sql`UPDATE teams SET name = ${name} WHERE id = ${id}`
+        );
+      } else if (cleanSlug) {
+        await db.execute(
+          sql`UPDATE teams SET slug = ${cleanSlug} WHERE id = ${id}`
+        );
+      }
+
+      return reply.send({ success: true, data: { name, slug: cleanSlug } });
     } catch (err: any) {
       console.error("[Teams]", err);
       return reply.code(500).send({ success: false, error: "Internal server error" });

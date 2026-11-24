@@ -29,6 +29,8 @@ export default function ProjectSettingsPage() {
   const [success, setSuccess] = useState("");
 
   const [newName, setNewName] = useState("");
+  const [newSlug, setNewSlug] = useState("");
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -62,6 +64,7 @@ export default function ProjectSettingsPage() {
         if (current) {
           setActiveTeam(current);
           setNewName(current.name);
+          setNewSlug(current.slug || "");
         }
       }
     } catch {
@@ -71,8 +74,27 @@ export default function ProjectSettingsPage() {
     }
   }
 
+  function getUniqueSuffix(existingSlug?: string) {
+    if (existingSlug) {
+      const parts = existingSlug.split("-");
+      const last = parts[parts.length - 1];
+      if (/^[0-9a-f]{4,8}$/i.test(last)) return last;
+      if (existingSlug.length >= 6) return existingSlug.slice(-6);
+    }
+    return Math.random().toString(36).substring(2, 8);
+  }
+
+  function syncSlugWithName() {
+    if (!activeTeam) return;
+    const suffix = getUniqueSuffix(activeTeam.slug);
+    const cleanBase = newName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    setNewSlug(cleanBase ? `${cleanBase}-${suffix}` : `project-${suffix}`);
+    setSlugManuallyEdited(false);
+  }
+
   async function handleSave() {
-    if (!newName.trim() || !activeTeam || newName === activeTeam.name) return;
+    if (!newName.trim() || !newSlug.trim() || !activeTeam) return;
+    if (newName.trim() === activeTeam.name && newSlug.trim() === activeTeam.slug) return;
     setSaving(true);
     setError("");
     setSuccess("");
@@ -84,12 +106,13 @@ export default function ProjectSettingsPage() {
           "Content-Type": "application/json",
           "x-team-id": activeTeam.id,
         },
-        body: JSON.stringify({ name: newName.trim() }),
+        body: JSON.stringify({ name: newName.trim(), slug: newSlug.trim() }),
       });
       const json = await res.json();
       if (json.success) {
-        setSuccess("Project updated successfully!");
-        setActiveTeam({ ...activeTeam, name: newName.trim() });
+        setSuccess("Project settings updated successfully!");
+        const savedSlug = json.data?.slug || newSlug.trim();
+        setActiveTeam({ ...activeTeam, name: newName.trim(), slug: savedSlug });
         setTimeout(() => {
           window.location.reload();
         }, 1000);
@@ -180,42 +203,78 @@ export default function ProjectSettingsPage() {
                 <label className="block text-sm font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
                   Project Name
                 </label>
-                <div className="flex gap-3 max-w-md">
+                <div className="max-w-md">
                   <input
                     type="text"
-                    className="input flex-1"
+                    className="input w-full"
                     value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setNewName(val);
+                      if (!slugManuallyEdited && activeTeam) {
+                        const suffix = getUniqueSuffix(activeTeam.slug);
+                        const cleanBase = val.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+                        setNewSlug(cleanBase ? `${cleanBase}-${suffix}` : suffix);
+                      }
+                    }}
                     disabled={activeTeam.role !== "owner"}
+                    placeholder="e.g. Septet Labs"
                   />
-                  {activeTeam.role === "owner" && (
-                    <button
-                      className="btn-primary flex items-center gap-2 px-4"
-                      onClick={handleSave}
-                      disabled={saving || newName.trim() === "" || newName === activeTeam.name}
-                    >
-                      {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
-                      Save
-                    </button>
+                  {activeTeam.role !== "owner" && (
+                    <p className="text-xs text-gray-500 mt-2">Only the project owner can change the project name.</p>
                   )}
                 </div>
-                {activeTeam.role !== "owner" && (
-                  <p className="text-xs text-gray-500 mt-2">Only the project owner can change the project name.</p>
-                )}
               </div>
 
               <div>
-                <label className="block text-sm font-semibold mb-2" style={{ color: "var(--text-primary)" }}>
-                  Project ID / Slug
-                </label>
-                <input
-                  type="text"
-                  className="input max-w-md bg-gray-50 text-gray-500"
-                  value={activeTeam.slug}
-                  disabled
-                />
-                <p className="text-xs text-gray-500 mt-2">The unique identifier for this project. Cannot be changed.</p>
+                <div className="flex items-center justify-between max-w-md mb-2">
+                  <label className="block text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+                    Project ID / Slug
+                  </label>
+                  {activeTeam.role === "owner" && (
+                    <button
+                      type="button"
+                      onClick={syncSlugWithName}
+                      className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1 transition-colors"
+                      title="Sync slug with current project name"
+                    >
+                      <RefreshCw size={11} /> Sync with Name
+                    </button>
+                  )}
+                </div>
+                <div className="max-w-md">
+                  <div className="relative">
+                    <span className="absolute left-3 top-2.5 text-xs font-mono text-gray-400 select-none">/</span>
+                    <input
+                      type="text"
+                      className={`input pl-6 text-xs font-mono w-full ${activeTeam.role !== "owner" ? 'bg-gray-50 text-gray-500 cursor-not-allowed' : 'bg-white text-gray-900'}`}
+                      value={newSlug}
+                      onChange={(e) => {
+                        setSlugManuallyEdited(true);
+                        setNewSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""));
+                      }}
+                      disabled={activeTeam.role !== "owner"}
+                      placeholder="septet-labs-148c5e"
+                    />
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">
+                    The unique identifier for this project. Suffix ensures global uniqueness across all accounts.
+                  </p>
+                </div>
               </div>
+
+              {activeTeam.role === "owner" && (
+                <div className="pt-2">
+                  <button
+                    className="btn-primary flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl"
+                    onClick={handleSave}
+                    disabled={saving || !newName.trim() || !newSlug.trim() || (newName.trim() === activeTeam.name && newSlug.trim() === activeTeam.slug)}
+                  >
+                    {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
+                    Save Changes
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
