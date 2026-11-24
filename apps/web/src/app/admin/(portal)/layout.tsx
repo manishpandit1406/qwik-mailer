@@ -13,7 +13,11 @@ import {
   ArrowLeft,
   Globe,
   Ban,
-  LifeBuoy
+  LifeBuoy,
+  FolderKanban,
+  FileText,
+  Mail,
+  Activity,
 } from "lucide-react";
 
 interface NavItem {
@@ -34,6 +38,21 @@ const navItems: NavItem[] = [
     icon: <Users size={16} />,
   },
   {
+    label: "Projects",
+    href: "/admin/projects",
+    icon: <FolderKanban size={16} />,
+  },
+  {
+    label: "Forms",
+    href: "/admin/forms",
+    icon: <FileText size={16} />,
+  },
+  {
+    label: "Email Logs",
+    href: "/admin/logs",
+    icon: <Mail size={16} />,
+  },
+  {
     label: "Domains",
     href: "/admin/domains",
     icon: <Globe size={16} />,
@@ -47,6 +66,11 @@ const navItems: NavItem[] = [
     label: "Suppression",
     href: "/admin/suppression",
     icon: <Ban size={16} />,
+  },
+  {
+    label: "System Health",
+    href: "/admin/system",
+    icon: <Activity size={16} />,
   },
 ];
 
