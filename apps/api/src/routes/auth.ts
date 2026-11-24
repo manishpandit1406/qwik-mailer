@@ -58,7 +58,7 @@ const resetPasswordSchema = z.object({
 });
 
 const onboardingSchema = z.object({
-  companyName: z.string().min(2).max(255),
+  companyName: z.string().max(255).optional().or(z.literal("")),
   websiteUrl: z.string().url().optional().or(z.literal("")),
   phoneNumber: z.string().min(5).max(50),
   useCase: z.string().min(2).max(100),
@@ -464,8 +464,13 @@ export async function authRoutes(app: FastifyInstance) {
     const user = req.user as { sub: string };
     const body = onboardingSchema.parse(req.body);
 
+    const dbUser = await db.query.users.findFirst({ where: eq(users.id, user.sub) });
+    const finalCompanyName = (body.companyName && body.companyName.trim())
+      ? body.companyName.trim()
+      : (dbUser?.name ? `${dbUser.name}'s Project` : "My Project");
+
     await db.update(users).set({
-      companyName: body.companyName,
+      companyName: finalCompanyName,
       websiteUrl: body.websiteUrl || null,
       phoneNumber: body.phoneNumber,
       useCase: body.useCase,

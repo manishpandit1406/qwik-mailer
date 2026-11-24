@@ -9,6 +9,7 @@ export default function OnboardingPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [userEmail, setUserEmail] = useState("");
+  const [userName, setUserName] = useState("");
   
   // Step 1 & 2: Profile & Address
   const [form, setForm] = useState({
@@ -55,20 +56,34 @@ export default function OnboardingPage() {
           setUserEmail(user.email);
           setSharedReplyTo(user.email); // Default replyTo to registered email
         }
+        if (user.name) {
+          setUserName(user.name);
+        }
       } catch (e) {}
     }
   }, [router]);
 
-  // Sync prefix and display name with company name
+  function getEffectiveCompanyName() {
+    if (form.companyName.trim()) return form.companyName.trim();
+    if (userName.trim()) return `${userName.trim()}'s Project`;
+    return "My Project";
+  }
+
+  // Sync prefix and display name with company or project name
   useEffect(() => {
-    if (form.companyName && !sharedPrefix && !sharedDisplayName) {
-        setSharedPrefix(form.companyName.toLowerCase().replace(/[^a-z0-9-]/g, ''));
-        setSharedDisplayName(form.companyName);
+    const effective = form.companyName.trim() || (userName.trim() ? `${userName.trim()}'s Project` : "");
+    if (effective && !sharedPrefix && !sharedDisplayName) {
+      setSharedPrefix(effective.toLowerCase().replace(/[^a-z0-9-]/g, ''));
+      setSharedDisplayName(effective);
     }
-  }, [form.companyName]);
+  }, [form.companyName, userName]);
 
   function handleStep1Submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!form.companyName.trim()) {
+      const defaultName = getEffectiveCompanyName();
+      setForm((prev) => ({ ...prev, companyName: defaultName }));
+    }
     setStep(2);
   }
 
@@ -79,6 +94,7 @@ export default function OnboardingPage() {
 
     try {
       const token = localStorage.getItem("mf_access_token");
+      const effectiveCompany = getEffectiveCompanyName();
       const res = await fetch(`${API}/v1/auth/onboarding`, {
         method: "POST",
         headers: {
@@ -86,7 +102,7 @@ export default function OnboardingPage() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          companyName: form.companyName,
+          companyName: effectiveCompany,
           websiteUrl: form.websiteUrl 
             ? (form.websiteUrl.startsWith('http') ? form.websiteUrl : `https://${form.websiteUrl}`) 
             : "",
@@ -229,20 +245,26 @@ export default function OnboardingPage() {
           {step === 1 && (
             <form onSubmit={handleStep1Submit} className="space-y-6">
               <div className="space-y-5">
-                <h3 className="font-semibold text-base border-b border-gray-200 pb-2 text-gray-900">Company Details</h3>
+                <h3 className="font-semibold text-base border-b border-gray-200 pb-2 text-gray-900">Company & Project Details</h3>
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5 flex items-center gap-2">
-                      <Building size={14} /> Company or Organization Name *
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5 flex items-center justify-between">
+                      <span className="flex items-center gap-2">
+                        <Building size={14} /> Company or Project Name
+                      </span>
+                      <span className="text-xs text-gray-400 font-normal">Optional</span>
                     </label>
                     <input
-                      type="text" required
-                      className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm text-gray-900 placeholder:text-gray-500"
-                      placeholder="Acme Corp"
+                      type="text"
+                      className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm text-gray-900 placeholder:text-gray-400"
+                      placeholder={userName ? `${userName}'s Project or Acme Corp` : "Acme Corp or My Project"}
                       value={form.companyName}
                       onChange={(e) => setForm({ ...form, companyName: e.target.value })}
                     />
+                    <p className="text-[11px] text-gray-400 mt-1">
+                      Leave blank to use "{userName ? `${userName}'s Project` : 'My Project'}"
+                    </p>
                   </div>
 
                   <div>
