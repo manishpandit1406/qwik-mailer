@@ -211,17 +211,14 @@ export async function adminRoutes(app: FastifyInstance) {
         .from(supportTickets)
         .where(sql`${supportTickets.status} != 'resolved'`);
 
-      // 30-day activity trends
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
+      // 30-day activity trends using native PostgreSQL interval
       const dailyEmails = await db
         .select({
           date: sql<string>`TO_CHAR(${emails.createdAt}, 'YYYY-MM-DD')`,
           count: sql<number>`count(*)`,
         })
         .from(emails)
-        .where(sql`${emails.createdAt} >= ${thirtyDaysAgo}`)
+        .where(sql`${emails.createdAt} >= NOW() - INTERVAL '30 days'`)
         .groupBy(sql`TO_CHAR(${emails.createdAt}, 'YYYY-MM-DD')`)
         .orderBy(sql`TO_CHAR(${emails.createdAt}, 'YYYY-MM-DD')`);
 
@@ -231,7 +228,7 @@ export async function adminRoutes(app: FastifyInstance) {
           count: sql<number>`count(*)`,
         })
         .from(users)
-        .where(sql`${users.createdAt} >= ${thirtyDaysAgo}`)
+        .where(sql`${users.createdAt} >= NOW() - INTERVAL '30 days'`)
         .groupBy(sql`TO_CHAR(${users.createdAt}, 'YYYY-MM-DD')`)
         .orderBy(sql`TO_CHAR(${users.createdAt}, 'YYYY-MM-DD')`);
 
@@ -241,7 +238,7 @@ export async function adminRoutes(app: FastifyInstance) {
           count: sql<number>`count(*)`,
         })
         .from(formSubmissions)
-        .where(sql`${formSubmissions.createdAt} >= ${thirtyDaysAgo}`)
+        .where(sql`${formSubmissions.createdAt} >= NOW() - INTERVAL '30 days'`)
         .groupBy(sql`TO_CHAR(${formSubmissions.createdAt}, 'YYYY-MM-DD')`)
         .orderBy(sql`TO_CHAR(${formSubmissions.createdAt}, 'YYYY-MM-DD')`);
 
