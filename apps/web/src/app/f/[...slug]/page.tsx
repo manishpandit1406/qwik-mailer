@@ -993,13 +993,8 @@ export default function HostedFormPage() {
                       </div>
                     )}
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-gray-900 font-semibold text-xs sm:text-sm truncate">
-                          {respondent.email}
-                        </span>
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
-                          <CheckCircle2 size={10} className="text-emerald-600" /> Verified
-                        </span>
+                      <div className="text-gray-900 font-semibold text-xs sm:text-sm truncate">
+                        {respondent.email}
                       </div>
                       <div className="text-gray-500 text-[11px] mt-0.5">
                         Google account recorded on submission
@@ -1042,9 +1037,6 @@ export default function HostedFormPage() {
                   <div className="flex items-center gap-2">
                     <GoogleIcon className="w-4 h-4 shrink-0" />
                     <span className="text-xs text-gray-700 font-medium">Google Sign-In Enabled</span>
-                    <span className="px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Verified
-                    </span>
                   </div>
                   <div className="flex items-center gap-1 text-[11px] text-gray-400">
                     <svg className="w-3.5 h-3.5 text-gray-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
