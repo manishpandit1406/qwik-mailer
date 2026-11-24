@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Mail, ArrowRight, Building, Globe, Phone, Briefcase, MapPin, CheckCircle2, ChevronRight, AlertCircle, RefreshCw } from "lucide-react";
+import { Mail, ArrowLeft, ArrowRight, Building, Globe, Phone, Briefcase, MapPin, CheckCircle2, ChevronRight, AlertCircle, RefreshCw } from "lucide-react";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -410,14 +410,18 @@ export default function OnboardingPage() {
                   </div>
                 </div>
 
-              <div className="pt-4 border-t border-gray-200 flex items-center gap-3">
-                <button type="button" onClick={() => setStep(1)} className="px-4 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 transition-colors shrink-0">
-                  ← Back
+              <div className="pt-5 border-t border-gray-200 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg shadow-2xs hover:bg-gray-50 hover:text-gray-900 transition-all shrink-0"
+                >
+                  <ArrowLeft size={15} /> Back
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-md shadow-sm text-sm font-medium text-white bg-black hover:bg-gray-800 transition-colors focus:outline-none disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 py-2.5 px-6 rounded-lg shadow-sm text-sm font-semibold text-white bg-gray-900 hover:bg-black transition-all focus:outline-none disabled:opacity-50 whitespace-nowrap"
                 >
                   {loading ? (
                     <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -482,30 +486,42 @@ export default function OnboardingPage() {
                 </div>
               )}
 
-              <div className="pt-4 border-t border-gray-200 flex items-center justify-end gap-3">
-                {!isAwaitingOtp && (
-                  <button type="button" onClick={() => setStep(2)} className="px-4 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 transition-colors shrink-0">
-                    ← Back
+              <div className="pt-5 border-t border-gray-200 flex items-center justify-between gap-3">
+                {!isAwaitingOtp ? (
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg shadow-2xs hover:bg-gray-50 hover:text-gray-900 transition-all shrink-0"
+                  >
+                    <ArrowLeft size={15} /> Back
                   </button>
+                ) : (
+                  <div />
                 )}
-                <button
-                  type="button"
-                  onClick={handleSkip}
-                  className="px-4 py-2.5 text-sm font-medium text-gray-500 hover:text-gray-900 transition-colors bg-transparent border-none"
-                >
-                  Skip for now
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading || !domainStrategy}
-                  className="px-6 py-2.5 bg-black text-white text-sm font-medium rounded-md hover:bg-gray-800 transition-colors disabled:opacity-50 shadow-sm"
-                >
-                  {loading ? (
-                    <div className="w-4 h-4 border-2 border-gray-300 border-t-white rounded-full animate-spin" />
-                  ) : (
-                    <>{domainStrategy === "shared" ? "Continue to Projects" : "Complete Setup"} <ChevronRight size={16} /></>
-                  )}
-                </button>
+
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleSkip}
+                    className="px-4 py-2.5 text-sm font-medium text-gray-500 hover:text-gray-900 hover:bg-gray-100/70 rounded-lg transition-colors whitespace-nowrap"
+                  >
+                    Skip for now
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loading || !domainStrategy}
+                    className="inline-flex items-center gap-2 px-6 py-2.5 bg-gray-900 text-white text-sm font-semibold rounded-lg hover:bg-black transition-all disabled:opacity-40 shadow-sm whitespace-nowrap"
+                  >
+                    {loading ? (
+                      <div className="w-4 h-4 border-2 border-gray-300 border-t-white rounded-full animate-spin" />
+                    ) : (
+                      <>
+                        <span>{domainStrategy === "shared" ? "Continue to Projects" : "Complete Setup"}</span>
+                        <ArrowRight size={15} />
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </form>
           )}
