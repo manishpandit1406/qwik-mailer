@@ -993,38 +993,38 @@ export default function HostedFormPage() {
               {requiresGoogle && respondent && (
                 <div className="mb-6 flex items-start justify-between gap-3 text-xs pb-3 border-b border-gray-100/90 animate-fade-up">
                   {/* Left: Respondent Info */}
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
                     {respondent.picture ? (
                       <img
                         src={respondent.picture}
                         alt={respondent.name || respondent.email}
-                        className="w-8 h-8 rounded-full border border-gray-200 shrink-0 object-cover"
+                        className="w-8 h-8 rounded-full border border-gray-200 shrink-0 object-cover mt-0.5"
                       />
                     ) : (
-                      <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-indigo-600 text-white font-bold flex items-center justify-center shrink-0 text-xs">
+                      <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-indigo-600 text-white font-bold flex items-center justify-center shrink-0 text-xs mt-0.5">
                         {(respondent.name || respondent.email)[0].toUpperCase()}
                       </div>
                     )}
-                    <div className="min-w-0">
-                      <div className="text-gray-900 font-semibold text-xs sm:text-sm truncate">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-gray-900 font-semibold text-xs sm:text-sm break-all leading-snug">
                         {respondent.email}
                       </div>
-                      <div className="text-gray-500 text-[11px] mt-0.5">
+                      <div className="text-gray-500 text-[11px] mt-0.5 leading-tight">
                         Google account recorded on submission
                       </div>
                     </div>
                   </div>
 
                   {/* Right: Switch account & Auto-Save status (Google Forms style) */}
-                  <div className="flex flex-col items-end shrink-0 gap-1 text-right">
+                  <div className="flex flex-col items-end shrink-0 gap-1 text-right pt-0.5">
                     <button
                       type="button"
                       onClick={handleSignOutRespondent}
-                      className="text-xs text-indigo-600 hover:text-indigo-800 hover:underline font-medium cursor-pointer"
+                      className="text-xs text-indigo-600 hover:text-indigo-800 hover:underline font-medium cursor-pointer whitespace-nowrap"
                     >
                       Switch account
                     </button>
-                    <div className="flex items-center gap-1 text-[11px] text-gray-400 select-none">
+                    <div className="flex items-center gap-1 text-[11px] text-gray-400 select-none whitespace-nowrap">
                       {autoSaveStatus === "saving" ? (
                         <>
                           <RefreshCw size={11} className="text-indigo-500 animate-spin shrink-0" />
@@ -1588,58 +1588,62 @@ export default function HostedFormPage() {
                 </div>
               ))}
 
-              {/* Navigation & Submit Buttons */}
-              <div className="pt-4 flex flex-col xs:flex-row items-stretch xs:items-center justify-between gap-3 animate-fade-up">
-                <div className="flex items-center gap-2.5">
-                  {isMultiStep && currentStep > 0 && (
-                    <button
-                      type="button"
-                      onClick={handlePrevStep}
-                      className="px-5 py-2.5 rounded-xl border border-gray-300 hover:border-gray-400 bg-white hover:bg-gray-50 text-gray-700 font-semibold text-sm transition-all flex items-center gap-1.5 shadow-2xs hover:shadow-xs"
-                    >
-                      <ChevronLeft size={16} /> Back
-                    </button>
-                  )}
-
-                  {isMultiStep && currentStep < sections.length - 1 ? (
-                    <button
-                      type="button"
-                      onClick={handleNextStep}
-                      className="px-6 py-2.5 rounded-xl font-bold text-sm shadow-md transition-all flex items-center gap-2 hover:shadow-lg hover:-translate-y-0.5"
-                      style={{
-                        backgroundColor: design.buttonColor || accentColor,
-                        color: design.buttonTextColor || "#ffffff",
-                      }}
-                    >
-                      Next <ChevronRight size={16} />
-                    </button>
-                  ) : (
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      className="px-7 py-2.5 rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed hover:shadow-lg hover:-translate-y-0.5"
-                      style={{
-                        backgroundColor: design.buttonColor || accentColor,
-                        color: design.buttonTextColor || "#ffffff",
-                      }}
-                    >
-                      {submitting && <RefreshCw size={16} className="animate-spin" />}
-                      {submitting ? "Submitting..." : design.buttonText || "Submit"}
-                    </button>
-                  )}
-                </div>
-
-                {/* Google Forms style Clear Form Button */}
-                {Object.keys(formData).length > 0 && (
+              {/* Navigation & Submit Buttons (Pehle jaisa exact original layout) */}
+              <div className="pt-4 flex items-center justify-between gap-3 animate-fade-up">
+                {isMultiStep && currentStep > 0 ? (
                   <button
                     type="button"
-                    onClick={() => setShowClearModal(true)}
-                    className="text-xs font-semibold text-gray-500 hover:text-red-600 transition-colors py-2 px-3 rounded-lg hover:bg-gray-100/70 self-end xs:self-center"
+                    onClick={handlePrevStep}
+                    className="px-5 py-3 rounded-xl border border-gray-300 hover:border-gray-400 bg-white hover:bg-gray-50 text-gray-700 font-semibold text-sm transition-all flex items-center gap-1.5 shadow-2xs hover:shadow-xs"
                   >
-                    Clear form
+                    <ChevronLeft size={16} /> Back
+                  </button>
+                ) : (
+                  <div />
+                )}
+
+                {isMultiStep && currentStep < sections.length - 1 ? (
+                  <button
+                    type="button"
+                    onClick={handleNextStep}
+                    className="px-6 py-3 rounded-xl font-bold text-sm shadow-md transition-all flex items-center gap-2 hover:shadow-lg hover:-translate-y-0.5 ml-auto"
+                    style={{
+                      backgroundColor: design.buttonColor || accentColor,
+                      color: design.buttonTextColor || "#ffffff",
+                    }}
+                  >
+                    Next <ChevronRight size={16} />
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className={`${
+                      isMultiStep ? "px-7 py-3 ml-auto" : "w-full py-3.5"
+                    } rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed hover:shadow-lg hover:-translate-y-0.5`}
+                    style={{
+                      backgroundColor: design.buttonColor || accentColor,
+                      color: design.buttonTextColor || "#ffffff",
+                    }}
+                  >
+                    {submitting && <RefreshCw size={16} className="animate-spin" />}
+                    {submitting ? "Submitting..." : design.buttonText || "Submit"}
                   </button>
                 )}
               </div>
+
+              {/* Clear Form (Google Forms style, neatly aligned at bottom right without altering submit button) */}
+              {Object.keys(formData).length > 0 && (
+                <div className="flex justify-end pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowClearModal(true)}
+                    className="text-xs font-semibold text-gray-400 hover:text-red-500 transition-colors py-1 px-2.5 rounded-lg hover:bg-gray-100/60"
+                  >
+                    Clear form
+                  </button>
+                </div>
+              )}
             </form>
           )}
 
