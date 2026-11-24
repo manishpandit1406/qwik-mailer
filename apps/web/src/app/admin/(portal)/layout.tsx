@@ -179,11 +179,18 @@ export default function AdminLayout({
             <Menu size={20} />
           </button>
 
-          <Link href="/admin" className="flex items-center gap-2.5 font-bold">
-            <div className="w-8 h-8 rounded-md flex items-center justify-center bg-gray-900 shadow-sm">
-              <ShieldAlert size={16} className="text-white" />
+          <Link href="/admin" className="flex items-center gap-2.5 font-bold group">
+            <img
+              src="/qwikmailer-icon.png"
+              alt="Qwik Mailer"
+              className="w-8 h-8 rounded-lg object-contain shadow-2xs group-hover:scale-105 transition-transform shrink-0"
+            />
+            <div className="flex items-center gap-1.5 leading-none">
+              <span className="text-gray-900 tracking-tight font-bold text-sm hidden sm:block">Qwikmailer</span>
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-900 text-white uppercase tracking-wider hidden sm:inline-block">
+                Admin
+              </span>
             </div>
-            <span className="text-black tracking-tight font-bold hidden sm:block">Admin Panel</span>
           </Link>
         </div>
 
@@ -232,10 +239,17 @@ export default function AdminLayout({
           {/* Mobile header */}
           <div className="h-16 flex items-center px-4 border-b border-gray-100 shrink-0 lg:hidden">
             <Link href="/admin" className="flex items-center gap-2.5 font-bold">
-              <div className="w-8 h-8 rounded-md flex items-center justify-center bg-gray-900 shadow-sm">
-                <ShieldAlert size={16} className="text-white" />
+              <img
+                src="/qwikmailer-icon.png"
+                alt="Qwik Mailer"
+                className="w-8 h-8 rounded-lg object-contain shadow-2xs shrink-0"
+              />
+              <div className="flex items-center gap-1.5 leading-none">
+                <span className="text-gray-900 tracking-tight font-bold text-sm">Qwikmailer</span>
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-900 text-white uppercase tracking-wider">
+                  Admin
+                </span>
               </div>
-              <span className="text-black tracking-tight font-bold whitespace-nowrap">Admin Panel</span>
             </Link>
             <button
               onClick={() => setMobileOpen(false)}

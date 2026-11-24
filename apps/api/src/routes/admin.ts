@@ -181,7 +181,7 @@ export async function adminRoutes(app: FastifyInstance) {
           bounced: sql<number>`count(*) filter (where ${emails.status} = 'bounced')`,
           failed: sql<number>`count(*) filter (where ${emails.status} = 'failed')`,
           queued: sql<number>`count(*) filter (where ${emails.status} = 'queued')`,
-          sent: sql<number>`count(*) filter (where ${emails.status} = 'sent')`,
+          sending: sql<number>`count(*) filter (where ${emails.status} = 'sending')`,
         })
         .from(emails);
 
@@ -308,7 +308,8 @@ export async function adminRoutes(app: FastifyInstance) {
           emailsBounced: Number(emailStats?.bounced || 0),
           emailsFailed: Number(emailStats?.failed || 0),
           emailsQueued: Number(emailStats?.queued || 0),
-          emailsSent: Number(emailStats?.sent || 0),
+          emailsSending: Number(emailStats?.sending || 0),
+          emailsSent: Number(emailStats?.delivered || 0) + Number(emailStats?.sending || 0),
           totalForms: Number(formStats?.total || 0),
           activeForms: Number(formStats?.active || 0),
           totalFormViews: Number(formStats?.totalViews || 0),
