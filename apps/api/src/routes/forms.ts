@@ -12,7 +12,7 @@ import {
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function canAccessForm(formTeamId: string, user: any, requiredRoles = ["owner", "admin", "member"]): Promise<boolean> {
+async function canAccessForm(formTeamId: string, user: any, requiredRoles = ["owner", "admin", "member", "viewer"]): Promise<boolean> {
   if (!user) return false;
   if (user.role === "admin") return true; // Platform superadmin can access any form
   const userId = user.sub || user.id;

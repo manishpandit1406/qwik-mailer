@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Select } from "@/components/Select";
 import { LogoLoader } from "@/components/LogoLoader";
+import { useRole } from "@/lib/useRole";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -58,6 +59,7 @@ interface Member {
 }
 
 export default function TeamPage() {
+  const { role: userRole, canAdmin } = useRole();
   const [activeTeam, setActiveTeam] = useState<Team | null>(null);
   const [loading, setLoading] = useState(true);
   const [members, setMembers] = useState<Member[]>([]);
@@ -222,7 +224,7 @@ export default function TeamPage() {
             Invite teammates and manage roles for this project.
           </p>
         </div>
-        {(activeTeam?.role === "owner" || activeTeam?.role === "admin") && userPlan !== "free" && (
+        {(canAdmin || activeTeam?.role === "owner" || activeTeam?.role === "admin") && userPlan !== "free" && (
           <button
             className="btn-primary flex items-center gap-2"
             onClick={() => setShowInvite(!showInvite)}
@@ -230,7 +232,7 @@ export default function TeamPage() {
             <Mail size={14} /> Invite Member
           </button>
         )}
-        {(activeTeam?.role === "owner" || activeTeam?.role === "admin") && userPlan === "free" && (
+        {(canAdmin || activeTeam?.role === "owner" || activeTeam?.role === "admin") && userPlan === "free" && (
           <a
             href="/projects/billing"
             className="flex items-center gap-2 px-4 py-2 rounded-md font-semibold text-sm transition-all bg-gradient-to-tr from-gray-900 to-black text-white shadow-sm hover:shadow-md border border-gray-800"
@@ -362,7 +364,7 @@ export default function TeamPage() {
                     </div>
                   </div>
                   <div className="flex items-center justify-between sm:justify-end gap-3 pl-13 sm:pl-0">
-                    {(activeTeam.role === "owner" || activeTeam.role === "admin") && member.role !== "owner" ? (
+                    {(canAdmin || activeTeam?.role === "owner" || activeTeam?.role === "admin") && member.role !== "owner" ? (
                       <div className="relative flex items-center">
                         <select
                           value={member.role}

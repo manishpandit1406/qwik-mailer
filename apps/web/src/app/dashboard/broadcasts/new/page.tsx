@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { Select } from "@/components/Select";
+import { useRole } from "@/lib/useRole";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -37,6 +38,13 @@ function getTeamId() {
 
 export default function NewBroadcastPage() {
   const router = useRouter();
+  const { isViewer } = useRole();
+
+  useEffect(() => {
+    if (isViewer) {
+      router.replace("/dashboard/broadcasts");
+    }
+  }, [isViewer, router]);
 
   // Wizard Steps
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);

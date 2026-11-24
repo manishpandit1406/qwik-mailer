@@ -21,6 +21,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { LogoLoader } from "@/components/LogoLoader";
+import { useRole } from "@/lib/useRole";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -56,6 +57,7 @@ interface Broadcast {
 }
 
 export default function BroadcastsPage() {
+  const { isViewer } = useRole();
   const [broadcasts, setBroadcasts] = useState<Broadcast[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -183,12 +185,14 @@ export default function BroadcastsPage() {
           >
             <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
           </button>
-          <Link
-            href="/dashboard/broadcasts/new"
-            className="btn-primary flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium shadow-sm hover:shadow-md transition-all"
-          >
-            <Plus size={16} /> New Broadcast
-          </Link>
+          {!isViewer && (
+            <Link
+              href="/dashboard/broadcasts/new"
+              className="btn-primary flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium shadow-sm hover:shadow-md transition-all"
+            >
+              <Plus size={16} /> New Broadcast
+            </Link>
+          )}
         </div>
       </div>
 

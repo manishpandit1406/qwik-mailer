@@ -1,7 +1,13 @@
 import { useState, useEffect } from "react";
 
 export function useRole() {
-  const [role, setRole] = useState<"owner" | "admin" | "member" | "viewer" | null>(null);
+  const [role, setRole] = useState<"owner" | "admin" | "member" | "viewer" | null>(() => {
+    if (typeof window !== "undefined") {
+      const stored = localStorage.getItem("mf_active_team_role") as any;
+      return stored || "owner";
+    }
+    return null;
+  });
 
   useEffect(() => {
     if (typeof window !== "undefined") {

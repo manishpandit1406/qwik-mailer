@@ -6,6 +6,7 @@ import { ArrowLeft, Save, Plus, Minus, ChevronDown, Settings, Code, RefreshCw, X
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { useRole } from "@/lib/useRole";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://api.qwikmailer.in";
 const FRONTEND = typeof window !== "undefined" ? window.location.origin : (process.env.NEXT_PUBLIC_APP_URL || "https://qwikmailer.in");
@@ -17,8 +18,8 @@ function getTeamId() {
   return typeof window !== "undefined" ? (localStorage.getItem("mf_active_team") ?? "") : "";
 }
 
-function SortableField({ field, onUpdate, onRemove, schema }: any) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: field.id });
+function SortableField({ field, onUpdate, onRemove, schema, readOnly }: any) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: field.id, disabled: !!readOnly });
   
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -37,21 +38,25 @@ function SortableField({ field, onUpdate, onRemove, schema }: any) {
           isDragging ? 'shadow-2xl border-indigo-400 ring-2 ring-indigo-400 scale-[1.01]' : ''
         }`}
       >
-        <div {...attributes} {...listeners} className="mt-1 cursor-grab active:cursor-grabbing text-indigo-400 hover:text-indigo-600">
-          <GripVertical size={20} />
-        </div>
+        {!readOnly && (
+          <div {...attributes} {...listeners} className="mt-1 cursor-grab active:cursor-grabbing text-indigo-400 hover:text-indigo-600">
+            <GripVertical size={20} />
+          </div>
+        )}
         <div className="flex-1 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-indigo-800 bg-white border border-indigo-200 px-3 py-1 rounded-full flex items-center gap-1.5 shadow-xs">
               <Layers size={13} className="text-indigo-600" /> Section Break (Page Divider)
             </span>
-            <button
-              onClick={() => onRemove(field.id)}
-              className="text-gray-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-white/60 transition-colors"
-              title="Delete Section"
-            >
-              <Trash2 size={16} />
-            </button>
+            {!readOnly && (
+              <button
+                onClick={() => onRemove(field.id)}
+                className="text-gray-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-white/60 transition-colors"
+                title="Delete Section"
+              >
+                <Trash2 size={16} />
+              </button>
+            )}
           </div>
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1">Section Title</label>
@@ -60,6 +65,7 @@ function SortableField({ field, onUpdate, onRemove, schema }: any) {
               placeholder="e.g. Work Experience & Projects"
               className="input text-sm font-semibold bg-white"
               value={field.title || field.label || ""}
+              readOnly={readOnly}
               onChange={e => onUpdate(field.id, { title: e.target.value, label: e.target.value })}
             />
           </div>
@@ -69,6 +75,7 @@ function SortableField({ field, onUpdate, onRemove, schema }: any) {
               placeholder="Tell respondents what this section is about..."
               className="input text-xs bg-white resize-none h-16 text-gray-600"
               value={field.description || ""}
+              readOnly={readOnly}
               onChange={e => onUpdate(field.id, { description: e.target.value })}
             />
           </div>
@@ -82,22 +89,26 @@ function SortableField({ field, onUpdate, onRemove, schema }: any) {
 
   return (
     <div ref={setNodeRef} style={style} className={`bg-white border rounded-xl p-4 flex gap-3 ${isDragging ? 'shadow-xl border-indigo-300 ring-1 ring-indigo-300' : 'border-gray-200 shadow-sm'}`}>
-      <div {...attributes} {...listeners} className="mt-1 cursor-grab active:cursor-grabbing text-gray-400 hover:text-gray-600">
-        <GripVertical size={18} />
-      </div>
+      {!readOnly && (
+        <div {...attributes} {...listeners} className="mt-1 cursor-grab active:cursor-grabbing text-gray-400 hover:text-gray-600">
+          <GripVertical size={18} />
+        </div>
+      )}
       <div className="flex-1 space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
             {field.type}
           </span>
-          <button onClick={() => onRemove(field.id)} className="text-gray-400 hover:text-red-500">
-            <Trash2 size={16} />
-          </button>
+          {!readOnly && (
+            <button onClick={() => onRemove(field.id)} className="text-gray-400 hover:text-red-500">
+              <Trash2 size={16} />
+            </button>
+          )}
         </div>
         
         <div>
           <label className="block text-xs font-medium text-gray-500 mb-1">Field Label</label>
-          <input type="text" className="input text-sm" value={field.label || ""} onChange={e => {
+          <input type="text" className="input text-sm" value={field.label || ""} readOnly={readOnly} onChange={e => {
             const newLabel = e.target.value;
             const sanitizedLabel = newLabel.toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
             
@@ -119,13 +130,14 @@ function SortableField({ field, onUpdate, onRemove, schema }: any) {
             placeholder="e.g. Please enter your full registered name"
             className="input text-xs text-gray-600"
             value={field.helperText || ""}
+            readOnly={readOnly}
             onChange={e => onUpdate(field.id, { helperText: e.target.value })}
           />
         </div>
 
         <div className="flex items-center mt-2">
-          <label className="flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer">
-            <input type="checkbox" className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-600" checked={field.required} disabled={field.type === 'email'} onChange={e => onUpdate(field.id, { required: e.target.checked })} />
+          <label className={`flex items-center gap-2 text-sm font-medium text-gray-700 ${readOnly ? 'cursor-default' : 'cursor-pointer'}`}>
+            <input type="checkbox" className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-600" checked={field.required} disabled={field.type === 'email' || readOnly} onChange={e => onUpdate(field.id, { required: e.target.checked })} />
             Required
           </label>
         </div>
@@ -535,11 +547,13 @@ function BuilderContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const id = searchParams.get("id");
+  const { isViewer, canMutate } = useRole();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
+  const [accessDenied, setAccessDenied] = useState(false);
 
   const [name, setName] = useState("");
   const [status, setStatus] = useState("draft");
@@ -638,6 +652,10 @@ function BuilderContent() {
           ...(getTeamId() ? { "x-team-id": getTeamId() } : {}),
         },
       });
+      if (res.status === 403 || res.status === 401) {
+        setAccessDenied(true);
+        return;
+      }
       const json = await res.json();
       if (json.success) {
         setName(json.data.name);
@@ -674,7 +692,11 @@ function BuilderContent() {
           ...(json.data.settings || {})
         });
       } else {
-        setError(json.error || "Failed to load form");
+        if (json.error?.toLowerCase().includes("forbidden") || json.error?.toLowerCase().includes("access")) {
+          setAccessDenied(true);
+        } else {
+          setError(json.error || "Failed to load form");
+        }
       }
     } catch {
       setError("Network error");
@@ -684,6 +706,7 @@ function BuilderContent() {
   }
 
   async function saveForm() {
+    if (!canMutate) return;
     setSaving(true);
     setMsg("");
     setError("");
@@ -723,6 +746,7 @@ function BuilderContent() {
   }
 
   function addField(type: string, customProps?: any) {
+    if (!canMutate) return;
     const randomSuffix = Math.random().toString(36).substr(2, 5);
 
     if (type === "section") {
@@ -898,7 +922,24 @@ func main() {
     }
   };
 
-  if (loading) return <div className="flex-1 flex items-center justify-center"><RefreshCw className="animate-spin text-indigo-600" /></div>;
+  if (loading) return <div className="flex-1 flex items-center justify-center min-h-[60vh]"><RefreshCw className="animate-spin text-indigo-600" /></div>;
+
+  if (accessDenied) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-gray-50 min-h-screen">
+        <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 mb-4 shadow-2xs">
+          <ShieldAlert size={28} />
+        </div>
+        <h2 className="text-xl font-bold text-gray-900 mb-2">Access Restricted</h2>
+        <p className="text-sm text-gray-500 max-w-md mb-6 leading-relaxed">
+          You do not have permission to view or edit this form in the active project. If you were invited as a team member, please check with your project admin.
+        </p>
+        <Link href="/dashboard/forms" className="btn-primary inline-flex items-center gap-2">
+          <ArrowLeft size={16} /> Back to Signup Forms
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 flex flex-col h-full bg-gray-50 overflow-hidden">
@@ -911,8 +952,9 @@ func main() {
           <div className="h-6 w-px bg-gray-200"></div>
           <input 
             type="text" 
-            className="text-lg font-bold text-gray-900 border-none bg-transparent focus:ring-0 p-0 w-64 hover:bg-gray-50 px-2 py-1 rounded transition-colors focus:bg-white" 
+            className={`text-lg font-bold text-gray-900 border-none bg-transparent focus:ring-0 p-0 w-64 px-2 py-1 rounded transition-colors ${canMutate ? 'hover:bg-gray-50 focus:bg-white' : 'cursor-default'}`}
             value={name} 
+            readOnly={!canMutate}
             onChange={e => setName(e.target.value)} 
             placeholder="Form Name"
           />
@@ -921,15 +963,17 @@ func main() {
           </span>
         </div>
         <div className="flex items-center gap-3">
-          <select 
-            className="text-sm font-medium bg-gray-50 border border-gray-200 text-gray-700 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            value={status}
-            onChange={e => setStatus(e.target.value)}
-          >
-            <option value="draft">Draft</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
+          {canMutate && (
+            <select 
+              className="text-sm font-medium bg-gray-50 border border-gray-200 text-gray-700 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              value={status}
+              onChange={e => setStatus(e.target.value)}
+            >
+              <option value="draft">Draft</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          )}
           <a href={`${formsPublicUrl}?preview=true`} target="_blank" className="btn-secondary flex items-center gap-2 bg-white text-gray-700 hover:bg-gray-50 border border-gray-200 px-3 py-2 rounded-lg text-sm font-medium">
             <Eye size={16} /> Preview
           </a>
@@ -939,10 +983,16 @@ func main() {
           <button className="btn-secondary flex items-center gap-2 bg-white" onClick={() => setShowShareModal(true)}>
             <Code size={16} /> Share & Embed
           </button>
-          <button className="btn-primary flex items-center gap-2" onClick={saveForm} disabled={saving}>
-            {saving ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
-            Save Form
-          </button>
+          {canMutate ? (
+            <button className="btn-primary flex items-center gap-2" onClick={saveForm} disabled={saving}>
+              {saving ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
+              Save Form
+            </button>
+          ) : (
+            <span className="px-3 py-2 rounded-lg bg-gray-100 text-gray-600 text-xs font-semibold flex items-center gap-1.5 border border-gray-200 shadow-2xs">
+              <Eye size={14} className="text-gray-500" /> Read Only
+            </span>
+          )}
         </div>
       </div>
 
@@ -962,21 +1012,31 @@ func main() {
           </div>
 
           <div className="flex-1 overflow-y-auto p-5">
+            {!canMutate && (
+              <div className="p-3.5 bg-amber-50/90 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-start gap-2.5 mb-5 shadow-2xs">
+                <Eye size={16} className="shrink-0 text-amber-600 mt-0.5" />
+                <div className="leading-snug">
+                  <span className="font-bold">Read-Only Mode:</span> You can preview form fields, design, and settings. Only project owners, admins, and members can modify fields.
+                </div>
+              </div>
+            )}
             {activeTab === 'fields' && (
               <div className="space-y-6">
                 {/* ── Section Break / Page Divider ── */}
                 <div className="pt-2">
-                  <div className="p-3 bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-200 rounded-xl mb-5">
-                    <button
-                      className="w-full flex items-center justify-center gap-2 py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow-xs hover:shadow transition-all"
-                      onClick={() => addField("section")}
-                    >
-                      <Layers size={15} /> + Add Section (New Page)
-                    </button>
-                    <p className="text-[10px] text-indigo-700 mt-2 text-center">
-                      Splits your form into multi-step pages with Next &amp; Back navigation buttons.
-                    </p>
-                  </div>
+                  {canMutate && (
+                    <div className="p-3 bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-200 rounded-xl mb-5">
+                      <button
+                        className="w-full flex items-center justify-center gap-2 py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow-xs hover:shadow transition-all"
+                        onClick={() => addField("section")}
+                      >
+                        <Layers size={15} /> + Add Section (New Page)
+                      </button>
+                      <p className="text-[10px] text-indigo-700 mt-2 text-center">
+                        Splits your form into multi-step pages with Next &amp; Back navigation buttons.
+                      </p>
+                    </div>
+                  )}
 
                   {/* ── File Upload ── */}
                   <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
@@ -1647,16 +1707,18 @@ func main() {
                   )}
                   <input 
                     type="text" 
-                    className="w-full text-3xl sm:text-4xl font-bold text-gray-900 border-none bg-transparent focus:ring-0 p-0 focus:outline-none placeholder-gray-300"
+                    className={`w-full text-3xl sm:text-4xl font-bold text-gray-900 border-none bg-transparent focus:ring-0 p-0 focus:outline-none placeholder-gray-300 ${!canMutate ? 'cursor-default' : ''}`}
                     placeholder="Form Title"
                     value={design.title || ""} 
+                    readOnly={!canMutate}
                     onChange={e => setDesign({...design, title: e.target.value})} 
                   />
                 </div>
                 <textarea 
-                  className="w-full text-gray-600 text-sm border-none bg-transparent focus:ring-0 p-0 resize-none focus:outline-none placeholder-gray-400 overflow-hidden min-h-[40px]"
+                  className={`w-full text-gray-600 text-sm border-none bg-transparent focus:ring-0 p-0 resize-none focus:outline-none placeholder-gray-400 overflow-hidden min-h-[40px] ${!canMutate ? 'cursor-default' : ''}`}
                   placeholder="Form Description"
                   value={design.description || ""} 
+                  readOnly={!canMutate}
                   onChange={e => {
                     setDesign({...design, description: e.target.value});
                     e.target.style.height = 'auto';
@@ -1671,7 +1733,7 @@ func main() {
               <SortableContext items={schema.map(f => f.id)} strategy={verticalListSortingStrategy}>
                 <div className="space-y-4 pb-20">
                   {schema.map(field => (
-                    <SortableField key={field.id} field={field} onUpdate={updateField} onRemove={removeField} schema={schema} />
+                    <SortableField key={field.id} field={field} onUpdate={updateField} onRemove={removeField} schema={schema} readOnly={!canMutate} />
                   ))}
                 </div>
               </SortableContext>
