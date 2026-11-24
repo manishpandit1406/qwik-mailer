@@ -940,56 +940,54 @@ export default function HostedFormPage() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Google Respondent Banner (Clean, Modern Card with Zero Truncation Glitches) */}
+              {/* Google Respondent Banner (Simple unboxed left alignment) */}
               {requiresGoogle && respondent && (
-                <div className="mb-6 p-3 sm:p-3.5 bg-gray-50/90 hover:bg-gray-50 border border-gray-200/90 rounded-2xl flex flex-col xs:flex-row sm:items-center justify-between gap-3 text-xs animate-fade-up transition-colors">
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs pb-3 border-b border-gray-100/90 animate-fade-up">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     {respondent.picture ? (
                       <img
                         src={respondent.picture}
                         alt={respondent.name || respondent.email}
-                        className="w-9 h-9 rounded-full border border-gray-200 shrink-0 object-cover ring-2 ring-white shadow-xs"
+                        className="w-8 h-8 rounded-full border border-gray-200 shrink-0 object-cover"
                       />
                     ) : (
-                      <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-500 to-indigo-600 text-white font-bold flex items-center justify-center shrink-0 text-xs shadow-xs">
+                      <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-indigo-600 text-white font-bold flex items-center justify-center shrink-0 text-xs">
                         {(respondent.name || respondent.email)[0].toUpperCase()}
                       </div>
                     )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        <span className="text-gray-900 font-semibold text-xs sm:text-sm break-all leading-snug">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-gray-900 font-semibold text-xs sm:text-sm">
                           {respondent.email}
                         </span>
                         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
-                          <CheckCircle2 size={11} className="text-emerald-600" /> Verified
+                          <CheckCircle2 size={10} className="text-emerald-600" /> Verified
                         </span>
+                        <button
+                          type="button"
+                          onClick={handleSignOutRespondent}
+                          className="text-xs text-indigo-600 hover:text-indigo-800 hover:underline font-medium cursor-pointer shrink-0 ml-1"
+                        >
+                          Switch account
+                        </button>
                       </div>
                       <div className="text-gray-500 text-[11px] mt-0.5">
                         Google account recorded on submission
                       </div>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleSignOutRespondent}
-                    className="self-end xs:self-center text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50/70 border border-indigo-100 px-2.5 py-1.5 rounded-lg transition-colors shrink-0"
-                  >
-                    Switch account
-                  </button>
                 </div>
               )}
 
               {/* In Preview mode without actual respondent: Show mock verified badge */}
               {requiresGoogle && !respondent && isPreview && (
-                <div className="mb-4 p-2.5 bg-gray-50/90 border border-gray-200/80 rounded-xl flex items-center justify-between text-xs animate-fade-up">
-                  <div className="flex items-center gap-2">
-                    <GoogleIcon className="w-3.5 h-3.5 shrink-0" />
-                    <span className="text-[11px] text-gray-600 font-medium">Google Sign-In Enabled</span>
-                    <span className="px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Verified
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-mono text-gray-400 font-semibold uppercase">
+                <div className="mb-4 flex items-center gap-2 text-xs text-gray-500 pb-3 border-b border-gray-100 animate-fade-up">
+                  <GoogleIcon className="w-4 h-4 shrink-0" />
+                  <span className="text-xs text-gray-700 font-medium">Google Sign-In Enabled</span>
+                  <span className="px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Verified
+                  </span>
+                  <span className="text-[10px] font-mono text-gray-400 font-semibold uppercase ml-auto">
                     Preview
                   </span>
                 </div>
