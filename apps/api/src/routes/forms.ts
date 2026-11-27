@@ -60,12 +60,21 @@ async function resolveFormId(idOrSlug: string): Promise<string | null> {
   return found?.id || null;
 }
 
-function decodeJwtPayload(token: string): any {
+async function verifyGoogleIdToken(token: string): Promise<{ email: string; name?: string } | null> {
   try {
-    const parts = token.split(".");
-    if (parts.length < 2) return null;
-    const payload = Buffer.from(parts[1], "base64url").toString("utf8");
-    return JSON.parse(payload);
+    const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`);
+    if (!res.ok) return null;
+    const info = (await res.json()) as any;
+    if (info && info.email && (info.email_verified === "true" || info.email_verified === true)) {
+      if (info.iss !== "accounts.google.com" && info.iss !== "https://accounts.google.com") {
+        return null;
+      }
+      return {
+        email: String(info.email).trim().toLowerCase(),
+        name: info.name ? String(info.name).trim() : undefined,
+      };
+    }
+    return null;
   } catch {
     return null;
   }
@@ -516,21 +525,15 @@ export async function formRoutes(app: FastifyInstance) {
       });
     }
 
-    let verifiedEmail = respondent?.email ? respondent.email.trim().toLowerCase() : undefined;
-    let verifiedName = respondent?.name ? respondent.name.trim() : undefined;
+    let verifiedEmail: string | undefined = undefined;
+    let verifiedName: string | undefined = undefined;
 
-    // If a Google token is provided, safely decode it to ensure email authenticity
+    // Cryptographically verify Google ID token with Google's public OAuth2 verification service
     if (respondent?.token) {
-      try {
-        const decoded = decodeJwtPayload(respondent.token);
-        if (decoded?.email) {
-          verifiedEmail = String(decoded.email).trim().toLowerCase();
-          if (decoded.name && !verifiedName) {
-            verifiedName = String(decoded.name).trim();
-          }
-        }
-      } catch {
-        // Fallback to respondent.email if decode fails
+      const googleVerified = await verifyGoogleIdToken(respondent.token);
+      if (googleVerified) {
+        verifiedEmail = googleVerified.email;
+        verifiedName = googleVerified.name || (respondent.name ? respondent.name.trim() : undefined);
       }
     }
 
@@ -539,9 +542,13 @@ export async function formRoutes(app: FastifyInstance) {
       if (!verifiedEmail) {
         return reply.code(401).send({
           success: false,
-          error: "Google sign-in is required to submit this form.",
+          error: "Valid Google sign-in is required to submit this form.",
         });
       }
+    } else if (respondent?.email) {
+      // Form does not require Google Auth: accept provided respondent email
+      verifiedEmail = respondent.email.trim().toLowerCase();
+      verifiedName = respondent.name ? respondent.name.trim() : undefined;
     }
 
     // Attach verified respondent info to submitted data payload so it is saved in submissions

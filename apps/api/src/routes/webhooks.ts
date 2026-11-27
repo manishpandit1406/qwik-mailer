@@ -6,6 +6,7 @@ import { db, webhooks, webhookLogs } from "@qwikmailer/db";
 import { authenticate } from "../middleware/auth.js";
 import { requireFeature } from "../middleware/quota.js";
 import { nanoid } from "nanoid";
+import { isSafePublicUrl } from "../utils/ssrf.js";
 
 export async function webhookRoutes(app: FastifyInstance) {
   const webhookEvents = ["delivered", "bounced", "opened", "clicked", "unsubscribed", "complained"];
@@ -28,6 +29,15 @@ export async function webhookRoutes(app: FastifyInstance) {
         events: z.array(z.enum(["delivered", "bounced", "opened", "clicked", "unsubscribed", "complained", "queued", "sent", "failed"])),
       })
       .parse(req.body);
+
+    // SSRF validation: block private networks, localhost, and cloud metadata
+    const ssrfCheck = await isSafePublicUrl(body.url);
+    if (!ssrfCheck.safe) {
+      return reply.code(400).send({
+        success: false,
+        error: `Invalid webhook URL: ${ssrfCheck.error || "Destination host is restricted."}`,
+      });
+    }
 
     const secret = `whsec_${nanoid(32)}`;
 
@@ -66,6 +76,16 @@ export async function webhookRoutes(app: FastifyInstance) {
       where: and(eq(webhooks.id, id), eq(webhooks.teamId, teamId!)),
     });
     if (!webhook) return reply.code(404).send({ success: false, error: "Webhook not found" });
+
+    if (body.url) {
+      const ssrfCheck = await isSafePublicUrl(body.url);
+      if (!ssrfCheck.safe) {
+        return reply.code(400).send({
+          success: false,
+          error: `Invalid webhook URL: ${ssrfCheck.error || "Destination host is restricted."}`,
+        });
+      }
+    }
 
     const [updated] = await db
       .update(webhooks)

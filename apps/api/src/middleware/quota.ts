@@ -144,5 +144,5 @@ export async function checkTeamMemberLimit(req: FastifyRequest, reply: FastifyRe
 }
 
 export async function incrementValidationUsage(userId: string, count: number) {
-  await db.execute(`UPDATE users SET monthly_validation_count = monthly_validation_count + ${count} WHERE id = '${userId}'`);
+  await db.execute(sql`UPDATE users SET monthly_validation_count = monthly_validation_count + ${count} WHERE id = ${userId}`);
 }

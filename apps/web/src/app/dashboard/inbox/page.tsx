@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { sanitizeEmailHtml } from "@/lib/sanitize";
 import {
   Inbox as InboxIcon,
   Send,
@@ -1354,7 +1355,7 @@ export default function DashboardInboxPage() {
                         {/* Message Body Content */}
                         <div
                           className="prose max-w-none text-sm text-gray-800 font-normal leading-relaxed pl-12"
-                          dangerouslySetInnerHTML={{ __html: msg.html || `<p>${msg.text || ""}</p>` }}
+                          dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(msg.html) || `<p>${msg.text || ""}</p>` }}
                         />
                       </div>
                     );

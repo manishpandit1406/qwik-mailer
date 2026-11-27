@@ -10,6 +10,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { PLAN_LIMITS, PlanType } from "./config/plans.js";
 import { ValidationService } from "./services/validation.service.js";
+import { isSafePublicUrl } from "./utils/ssrf.js";
 
 const API_ROOT = path.join(__dirname, "..");
 import {
@@ -197,7 +198,7 @@ async function checkSendingQuota(teamId: string): Promise<{ allowed: boolean; sp
   if (user.monthlyEmailCount >= limits.emailsPerMonth) {
     if (user.extraEmailQuota > 0) {
       // Deduct from extra quota
-      await db.execute(`UPDATE users SET extra_email_quota = extra_email_quota - 1 WHERE id = '${user.id}'`);
+      await db.execute(sql`UPDATE users SET extra_email_quota = extra_email_quota - 1 WHERE id = ${user.id}`);
       return { allowed: true, speed: limits.speedPerSecond, userId: user.id };
     }
     // No extra quota and limits exceeded
@@ -205,7 +206,7 @@ async function checkSendingQuota(teamId: string): Promise<{ allowed: boolean; sp
   }
 
   // Deduct standard quota
-  await db.execute(`UPDATE users SET monthly_email_count = monthly_email_count + 1 WHERE id = '${user.id}'`);
+  await db.execute(sql`UPDATE users SET monthly_email_count = monthly_email_count + 1 WHERE id = ${user.id}`);
   return { allowed: true, speed: limits.speedPerSecond, userId: user.id };
 }
 
@@ -761,6 +762,21 @@ const webhookWorker = new Worker(
 
     const webhook = await db.query.webhooks.findFirst({ where: eq(webhooks.id, webhookId) });
     if (!webhook || !webhook.isActive) return;
+
+    // SSRF verification: ensure the target URL does not resolve to private/metadata networks
+    const ssrfCheck = await isSafePublicUrl(webhook.url);
+    if (!ssrfCheck.safe) {
+      await db.insert(webhookLogs).values({
+        webhookId,
+        payload,
+        responseStatus: 403,
+        responseBody: `SSRF Blocked: ${ssrfCheck.error || "Destination resolved to a restricted IP"}`,
+      });
+      await db.update(webhooks)
+        .set({ failureCount: webhook.failureCount + 1, updatedAt: new Date() })
+        .where(eq(webhooks.id, webhookId));
+      return;
+    }
 
     // crypto is statically imported
     const signature = crypto

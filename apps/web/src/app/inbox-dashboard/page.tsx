@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { Search, Filter, Mail, Clock, MoreVertical, RefreshCw, Send as SendIcon, Sparkles, Paperclip, Download, Eye, MousePointerClick } from "lucide-react";
+import { sanitizeEmailHtml } from "@/lib/sanitize";
 
 export default function InboxDashboardPage() {
   const pathname = usePathname();
@@ -444,7 +445,7 @@ export default function InboxDashboardPage() {
                     <RefreshCw className="w-6 h-6 text-indigo-500 animate-spin" />
                   </div>
                 ) : (
-                  <div dangerouslySetInnerHTML={{ __html: selectedEmail.html || `<pre style="white-space: pre-wrap; font-family: inherit;">${selectedEmail.text}</pre>` || "No content" }} />
+                  <div dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(selectedEmail.html) || `<pre style="white-space: pre-wrap; font-family: inherit;">${selectedEmail.text}</pre>` || "No content" }} />
                 )}
               </div>
 

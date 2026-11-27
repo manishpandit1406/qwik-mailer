@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { eq, sql } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { db, inboundParse, domains, emails, domainSenders, teams } from "@qwikmailer/db";
 import { authenticate } from "../middleware/auth.js";
 import crypto from "crypto";
@@ -65,11 +65,14 @@ export async function inboundRoutes(app: FastifyInstance) {
     const teamId = (req as any).teamId!;
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
 
-    await db
+    const deleted = await db
       .delete(inboundParse)
-      // @ts-ignore
-      .where(eq(inboundParse.id, id)) // In production use and(eq(id), eq(userId))
-      ;
+      .where(and(eq(inboundParse.id, id), eq(inboundParse.teamId, teamId)))
+      .returning();
+
+    if (!deleted || deleted.length === 0) {
+      return reply.code(404).send({ success: false, error: "Inbound webhook not found or unauthorized" });
+    }
 
     return reply.send({ success: true });
   });

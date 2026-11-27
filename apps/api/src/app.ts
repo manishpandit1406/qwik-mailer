@@ -151,6 +151,7 @@ export async function buildApp() {
 
   const app = Fastify({
     bodyLimit: 524288000, // 500MB body limit for large uploads and bulk payloads
+    trustProxy: true, // Respect X-Forwarded-For / X-Real-IP behind reverse proxy for per-IP rate limiting
     logger: {
       level: process.env.NODE_ENV === "production" ? "warn" : "info",
       transport:
@@ -177,14 +178,23 @@ export async function buildApp() {
       // Allow requests with no origin (curl, Postman, server-to-server, mobile apps)
       if (!origin) return cb(null, true);
 
-      const allowedOrigins = process.env.CORS_ORIGINS?.split(",").map(o => o.trim()) ?? [];
+      const envAllowed = process.env.CORS_ORIGINS?.split(",").map((o) => o.trim().toLowerCase()) ?? [];
+      const lowerOrigin = origin.toLowerCase();
 
-      // Always allow the dashboard itself
-      if (allowedOrigins.includes(origin)) return cb(null, true);
+      // Explicit configured origins
+      if (envAllowed.includes(lowerOrigin)) return cb(null, true);
 
-      // Allow any origin for API-key-authenticated requests (server-to-server & external websites)
-      // This is safe because the X-API-Key provides authentication
-      return cb(null, true);
+      // Trusted platform domain patterns (qwikmailer.in, septetlabs.in and all subdomains)
+      const trustedPattern = /^https:\/\/(.*\.)?(qwikmailer\.in|septetlabs\.in)(:\d+)?$/;
+      if (trustedPattern.test(lowerOrigin)) return cb(null, true);
+
+      // Localhost allowed in development
+      if (process.env.NODE_ENV !== "production" && /^http:\/\/localhost(:\d+)?$/.test(lowerOrigin)) {
+        return cb(null, true);
+      }
+
+      // Reject untrusted cross-origin requests
+      return cb(new Error("CORS origin not allowed"), false);
     },
     credentials: true,
     allowedHeaders: ["Content-Type", "Authorization", "X-API-Key", "X-Team-ID", "Accept"],

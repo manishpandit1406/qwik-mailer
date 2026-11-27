@@ -8,23 +8,81 @@ const resolve = promisify(dns.resolve);
  * Checks if an IP address is a private, loopback, or otherwise restricted IP.
  */
 function isRestrictedIP(ip: string): boolean {
-  // Loopback (127.0.0.0/8)
-  if (ip.startsWith("127.")) return true;
-  // IPv6 Loopback
-  if (ip === "::1") return true;
+  if (ip === "0.0.0.0" || ip.startsWith("127.")) return true;
+  if (ip === "::1" || ip === "::") return true;
 
   // Private networks (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)
   if (ip.startsWith("10.")) return true;
   if (ip.startsWith("192.168.")) return true;
   if (/^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(ip)) return true;
 
-  // Link-local (169.254.0.0/16) - blocks AWS IMDS
+  // Link-local / Cloud Metadata (169.254.0.0/16)
   if (ip.startsWith("169.254.")) return true;
 
-  // Multicast / Broadcast / etc
+  // Carrier-grade NAT (100.64.0.0/10)
+  if (ip.startsWith("100.64.")) return true;
+
+  // Multicast / Broadcast
   if (ip.startsWith("224.") || ip.startsWith("239.") || ip === "255.255.255.255") return true;
 
+  // IPv6 Link-local and Unique-local
+  const lower = ip.toLowerCase();
+  if (lower.startsWith("fe80:") || lower.startsWith("fc00:") || lower.startsWith("fd00:")) return true;
+
   return false;
+}
+
+/**
+ * Validates whether a given URL is safe for outbound webhook requests.
+ * Rejects private IPs, localhost, and cloud metadata services.
+ */
+export async function isSafePublicUrl(url: string): Promise<{ safe: boolean; error?: string }> {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return { safe: false, error: "Only HTTP and HTTPS protocols are allowed for webhooks." };
+    }
+
+    const hostname = parsed.hostname.toLowerCase();
+    if (
+      hostname === "localhost" ||
+      hostname.endsWith(".localhost") ||
+      hostname === "metadata.google.internal" ||
+      hostname === "instance-data"
+    ) {
+      return { safe: false, error: "Target host is reserved or restricted." };
+    }
+
+    // Direct IP check
+    if (net.isIP(hostname)) {
+      if (isRestrictedIP(hostname)) {
+        return { safe: false, error: `Target IP ${hostname} is in a restricted or private range.` };
+      }
+      return { safe: true };
+    }
+
+    // Resolve domain to IP addresses
+    let ips: string[];
+    try {
+      ips = await resolve(hostname);
+    } catch {
+      return { safe: false, error: `DNS resolution failed for hostname: ${hostname}` };
+    }
+
+    if (!ips || ips.length === 0) {
+      return { safe: false, error: `No IP addresses found for hostname: ${hostname}` };
+    }
+
+    for (const ip of ips) {
+      if (isRestrictedIP(ip)) {
+        return { safe: false, error: `Hostname resolves to restricted private IP: ${ip}` };
+      }
+    }
+
+    return { safe: true };
+  } catch (err: any) {
+    return { safe: false, error: err.message || "Invalid URL" };
+  }
 }
 
 /**

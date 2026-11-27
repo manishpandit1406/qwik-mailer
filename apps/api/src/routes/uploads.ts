@@ -365,6 +365,17 @@ export async function uploadRoutes(app: FastifyInstance) {
       key = decodeURIComponent(key);
     } catch {}
 
+    // Security: sanitize key and prevent directory traversal / bucket escaping
+    if (key.includes("..") || key.includes("\0") || key.startsWith("/") || key.startsWith("\\")) {
+      return reply.status(400).send({ success: false, error: "Invalid file key path" });
+    }
+
+    const allowedPrefixes = ["avatars/", "forms/", "certificates/", "attachments/"];
+    const isAllowed = allowedPrefixes.some((prefix) => key!.startsWith(prefix));
+    if (!isAllowed) {
+      return reply.status(403).send({ success: false, error: "Access to this object category is forbidden" });
+    }
+
     const freshUrl = getPresignedGetUrl(key, 300);
 
     return new Promise<void>((resolve, reject) => {
@@ -387,6 +398,8 @@ export async function uploadRoutes(app: FastifyInstance) {
             )
             .header("Cross-Origin-Resource-Policy", "cross-origin")
             .header("Access-Control-Allow-Origin", "*")
+            .header("X-Content-Type-Options", "nosniff")
+            .header("Content-Security-Policy", "default-src 'none'; sandbox")
             .header("Cache-Control", "public, max-age=604800, immutable");
 
           if (s3Res.headers["content-length"]) {
