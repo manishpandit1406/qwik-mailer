@@ -226,6 +226,7 @@ export default function HostedFormPage() {
   // Track per-field upload state: { [fieldKey]: "idle" | "uploading" | "done" | "error" }
   const [fileUploadState, setFileUploadState] = useState<Record<string, "idle" | "uploading" | "done" | "error">>({});
   const [fileUploadProgress, setFileUploadProgress] = useState<Record<string, number>>({});
+  const [fileUploadError, setFileUploadError] = useState<Record<string, string>>({});
   const [hoverRating, setHoverRating] = useState<Record<string, number>>({});
   const [currentStep, setCurrentStep] = useState(0);
 
@@ -246,7 +247,15 @@ export default function HostedFormPage() {
       if (savedDraft) {
         const parsed = JSON.parse(savedDraft);
         if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) {
-          setFormData(parsed);
+          // Drop stale/giant base64 strings from old legacy drafts to prevent submission body errors
+          const sanitized: Record<string, any> = {};
+          for (const [k, v] of Object.entries(parsed)) {
+            if (typeof v === "string" && v.startsWith("data:") && v.length > 5000) {
+              continue;
+            }
+            sanitized[k] = v;
+          }
+          setFormData(sanitized);
         }
       }
     } catch {}
@@ -630,6 +639,12 @@ export default function HostedFormPage() {
       return;
     }
 
+    const isAnyFileUploading = Object.values(fileUploadState).some((st) => st === "uploading");
+    if (isAnyFileUploading) {
+      setError("Please wait for all file uploads to complete before submitting.");
+      return;
+    }
+
     const isGoogleRequired = form ? form.settings?.requireGoogleAuth !== false : false;
     if (isGoogleRequired && !respondent) {
       setError("Please sign in with Google to submit this form.");
@@ -694,6 +709,7 @@ export default function HostedFormPage() {
     setFormData({});
     setFileUploadState({});
     setFileUploadProgress({});
+    setFileUploadError({});
     setHoverRating({});
     setCurrentStep(0);
     if (typeof window !== "undefined" && id) {
@@ -1445,6 +1461,7 @@ export default function HostedFormPage() {
                               const fieldKey = field.label || field.name;
                               setFileUploadState((prev) => ({ ...prev, [fieldKey]: "uploading" }));
                               setFileUploadProgress((prev) => ({ ...prev, [fieldKey]: 0 }));
+                              setFileUploadError((prev) => ({ ...prev, [fieldKey]: "" }));
                               try {
                                 // 1. Request presigned PUT URL from API (validates limits & extensions)
                                 const presignRes = await fetch(`${API}/v1/uploads/presigned-url`, {
@@ -1483,7 +1500,12 @@ export default function HostedFormPage() {
                                     if (xhr.status >= 200 && xhr.status < 300) {
                                       resolve();
                                     } else {
-                                      reject(new Error(`Upload failed with status ${xhr.status}.`));
+                                      let msg = `Upload failed with status ${xhr.status}.`;
+                                      try {
+                                        const m = xhr.responseText.match(/<Message>(.*?)<\/Message>/);
+                                        if (m && m[1]) msg = `S3: ${m[1]}`;
+                                      } catch {}
+                                      reject(new Error(msg));
                                     }
                                   };
                                   xhr.onerror = () => reject(new Error("Network connection error during upload. Please check your internet connection."));
@@ -1504,9 +1526,11 @@ export default function HostedFormPage() {
                                 });
                                 setFileUploadProgress((prev) => ({ ...prev, [fieldKey]: 100 }));
                                 setFileUploadState((prev) => ({ ...prev, [fieldKey]: "done" }));
+                                setFileUploadError((prev) => ({ ...prev, [fieldKey]: "" }));
                               } catch (err: any) {
+                                const errMsg = err?.message || "File upload failed. Please check your connection and try again.";
                                 setFileUploadState((prev) => ({ ...prev, [fieldKey]: "error" }));
-                                alert(err?.message || "File upload failed. Please check your connection and try again.");
+                                setFileUploadError((prev) => ({ ...prev, [fieldKey]: errMsg }));
                                 e.target.value = "";
                               }
                             }}
@@ -1517,6 +1541,26 @@ export default function HostedFormPage() {
                           Supports: {field.accept || "Any file"} ({field.minSizeBytes && field.minSizeBytes > 0 ? `Min ${formatBytes(field.minSizeBytes)} • ` : ""}Max {formatBytes(field.maxSizeBytes || (field.maxSizeMb ? field.maxSizeMb * 1024 * 1024 : 10 * 1024 * 1024))})
                         </p>
                       </div>
+
+                      {/* Upload Error Banner */}
+                      {fileUploadState[field.label || field.name] === "error" && fileUploadError[field.label || field.name] && (
+                        <div className="bg-red-50 border border-red-200 px-3.5 py-2.5 rounded-xl text-red-700 text-xs flex items-start justify-between gap-2 animate-fade-in">
+                          <div className="flex items-start gap-2 min-w-0">
+                            <AlertCircle size={15} className="text-red-500 shrink-0 mt-0.5" />
+                            <span className="leading-snug">{fileUploadError[field.label || field.name]}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFileUploadState((prev) => ({ ...prev, [field.label || field.name]: "idle" }));
+                              setFileUploadError((prev) => ({ ...prev, [field.label || field.name]: "" }));
+                            }}
+                            className="text-red-500 hover:text-red-700 font-semibold shrink-0 ml-1 hover:underline"
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                      )}
 
                       {/* Upload in progress with live percentage & progress bar */}
                       {fileUploadState[field.label || field.name] === "uploading" && (
@@ -1617,7 +1661,7 @@ export default function HostedFormPage() {
                 ) : (
                   <button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || Object.values(fileUploadState).some((st) => st === "uploading")}
                     className={`${
                       isMultiStep ? "px-7 py-3 ml-auto" : "w-full py-3.5"
                     } rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed hover:shadow-lg hover:-translate-y-0.5`}
@@ -1626,8 +1670,14 @@ export default function HostedFormPage() {
                       color: design.buttonTextColor || "#ffffff",
                     }}
                   >
-                    {submitting && <RefreshCw size={16} className="animate-spin" />}
-                    {submitting ? "Submitting..." : design.buttonText || "Submit"}
+                    {(submitting || Object.values(fileUploadState).some((st) => st === "uploading")) && (
+                      <RefreshCw size={16} className="animate-spin" />
+                    )}
+                    {Object.values(fileUploadState).some((st) => st === "uploading")
+                      ? "Uploading file... Please wait"
+                      : submitting
+                      ? "Submitting..."
+                      : design.buttonText || "Submit"}
                   </button>
                 )}
               </div>
