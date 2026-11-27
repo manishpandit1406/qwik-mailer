@@ -29,7 +29,7 @@ jobs:
         script: |
           # ── Go to project or clone ──────────────────────────
           if [ ! -d "/home/ubuntu/qwikmailer" ]; then
-            git clone https://github.com/manishpandit1406/qwik-mailer.git /home/ubuntu/qwikmailer
+            git clone git@github.com:manishpandit1406/qwik-mailer.git /home/ubuntu/qwikmailer
           fi
 
           cd /home/ubuntu/qwikmailer
