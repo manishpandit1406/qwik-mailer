@@ -303,6 +303,7 @@ export default function HostedFormPage() {
     if (isSeptet) {
       document.title =
         form?.design?.title ||
+        form?.name ||
         form?.title ||
         "Septet Labs — Remote Internship Application";
 
@@ -315,7 +316,7 @@ export default function HostedFormPage() {
         document.head.appendChild(link);
       }
     } else if (form) {
-      const title = form?.design?.title || form?.title;
+      const title = form?.design?.title || form?.name || form?.title;
       if (title) {
         document.title = `${title} | QwikForms`;
       }
@@ -383,7 +384,7 @@ export default function HostedFormPage() {
   // Initialize Google Identity Services (GSI) script if Google auth is required
   useEffect(() => {
     const isGoogleRequired = form ? form.settings?.requireGoogleAuth !== false : false;
-    if (!isGoogleRequired || respondent || typeof window === "undefined") return;
+    if (form?.isClosed || form?.alreadySubmitted || isPreview || !isGoogleRequired || respondent || typeof window === "undefined") return;
 
     if (GOOGLE_CLIENT_ID) {
       const scriptId = "google-gsi-client-script";
@@ -765,17 +766,52 @@ export default function HostedFormPage() {
     );
   }
 
-  // ── Error (no form) ────────────────────────────────────────────────────────
+  // ── Error / Genuine Not Found (no form) ────────────────────────────────────
 
   if (error && !form) {
+    const isNetworkErr = error.toLowerCase().includes("network");
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-200 max-w-md w-full text-center">
-          <div className="w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
-            <AlertCircle size={28} />
+      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4">
+        <div className="bg-white p-8 sm:p-10 rounded-3xl shadow-sm border border-gray-200/80 max-w-md w-full text-center animate-fade-up">
+          {isSeptet && (
+            <img
+              src="/septet-logo.png"
+              alt="Septet Labs"
+              className="w-12 h-12 rounded-2xl object-contain border border-gray-100 shadow-xs p-1 bg-white mx-auto mb-4"
+            />
+          )}
+          <div className="w-14 h-14 bg-gray-100 text-gray-500 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-gray-200/70">
+            <AlertCircle size={26} />
           </div>
-          <h2 className="text-xl font-bold text-gray-900 mb-2">Form Unavailable</h2>
-          <p className="text-gray-500">{error}</p>
+          <h2 className="text-xl font-bold text-gray-900 mb-2">
+            {isNetworkErr ? "Unable to Load Form" : "Form Not Found"}
+          </h2>
+          <p className="text-sm text-gray-500 leading-relaxed">
+            {isNetworkErr
+              ? "Please check your internet connection and refresh the page."
+              : "This form link does not exist or may have been deleted."}
+          </p>
+          <div className="mt-6 pt-5 border-t border-gray-100 text-center">
+            {isSeptet ? (
+              <a
+                href="https://septetlabs.in"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-gray-400 font-medium hover:text-black transition-colors"
+              >
+                Created by <b>Septet Labs</b>
+              </a>
+            ) : (
+              <a
+                href={FORMS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-gray-400 font-medium hover:text-gray-600 transition-colors"
+              >
+                Powered by <b>QwikForms</b>
+              </a>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -843,12 +879,14 @@ export default function HostedFormPage() {
     );
   }
 
+  const displayTitle = design.title || form?.name || "";
+
   // ── Form ───────────────────────────────────────────────────────────────────
 
   return (
     <>
-      {design.title && (
-        <title>{design.title}</title>
+      {displayTitle && (
+        <title>{displayTitle}</title>
       )}
 
       <div
@@ -862,7 +900,7 @@ export default function HostedFormPage() {
             <div className="w-full -mt-2 mb-6 sm:mb-8 overflow-hidden rounded-2xl border border-gray-100 shadow-xs bg-gray-50 flex items-center justify-center animate-fade-up">
               <img
                 src={design.bannerUrl}
-                alt={design.title || "Form Banner"}
+                alt={displayTitle || "Form Banner"}
                 className="w-full h-auto max-h-[460px] object-contain rounded-2xl block"
               />
             </div>
@@ -881,17 +919,17 @@ export default function HostedFormPage() {
                     />
                   </div>
                 )}
-                {design.title && (
+                {displayTitle && (
                   <h1
                     className="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight"
                     style={{ animationDelay: "0ms" }}
                   >
-                    {design.title}
+                    {displayTitle}
                   </h1>
                 )}
               </div>
 
-              {design.description && (
+              {design.description && !form?.isClosed && !form?.alreadySubmitted && (
                 <div
                   className="text-sm sm:text-base text-gray-600 leading-relaxed whitespace-pre-line space-y-2"
                   style={{ animationDelay: "40ms" }}
@@ -948,23 +986,35 @@ export default function HostedFormPage() {
 
           {/* Form Closed or Already Submitted Message */}
           {form?.isClosed || form?.alreadySubmitted ? (
-            <div className="py-10 px-6 text-center animate-fade-up bg-amber-50/60 border border-amber-200/90 rounded-2xl w-full shadow-xs">
-              <div className="w-12 h-12 bg-white border border-amber-200 shadow-xs rounded-2xl flex items-center justify-center mx-auto mb-3 text-amber-700">
-                <Lock size={22} />
+            <div className="py-10 px-6 text-center animate-fade-up bg-gray-50/80 border border-gray-200/80 rounded-2xl w-full">
+              <div className="w-12 h-12 bg-white border border-gray-200/80 shadow-xs rounded-2xl flex items-center justify-center mx-auto mb-3.5 text-gray-700">
+                {form.alreadySubmitted ? <CheckCircle2 size={22} /> : <Lock size={22} />}
               </div>
-              <h2 className="text-lg font-bold text-gray-900 mb-1.5">
-                {form.alreadySubmitted ? "Response Already Recorded" : "Form Closed"}
+              <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-2">
+                {form.alreadySubmitted
+                  ? "You've already responded"
+                  : form.closedReason === "draft"
+                  ? "Form Not Open Yet"
+                  : "No Longer Accepting Responses"}
               </h2>
               <p className="text-sm text-gray-600 max-w-md mx-auto leading-relaxed">
-                {form.closedMessage || (form.alreadySubmitted ? "You have already submitted a response to this form. Only 1 response is permitted per respondent." : "This form is no longer accepting responses.")}
+                {form.closedMessage ||
+                  (form.alreadySubmitted
+                    ? "You have already submitted a response to this form. Only 1 response is permitted per respondent."
+                    : "This form is no longer accepting responses.")}
               </p>
-              {respondent && (
-                <div className="mt-5 pt-4 border-t border-amber-200/70 inline-flex items-center gap-2 text-xs text-gray-500">
+              {!form.alreadySubmitted && (
+                <p className="text-xs text-gray-400 mt-3">
+                  Try contacting the owner of the form if you think this is a mistake.
+                </p>
+              )}
+              {form.alreadySubmitted && respondent && (
+                <div className="mt-5 pt-4 border-t border-gray-200/70 inline-flex items-center gap-2 text-xs text-gray-500">
                   <span>Signed in as <strong>{respondent.email}</strong></span>
                   <button
                     type="button"
                     onClick={handleSignOutRespondent}
-                    className="text-amber-800 font-semibold underline hover:text-amber-950 ml-1 cursor-pointer"
+                    className="text-indigo-600 font-semibold underline hover:text-indigo-800 ml-1 cursor-pointer"
                   >
                     Switch account
                   </button>

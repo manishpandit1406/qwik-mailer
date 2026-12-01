@@ -47,7 +47,7 @@ async function resolveFormId(idOrSlug: string): Promise<string | null> {
   if (UUID_REGEX.test(idOrSlug)) return idOrSlug;
 
   const cleaned = idOrSlug.replace(/[-_]/g, " ").trim();
-  const found = await db.query.forms.findFirst({
+  const activeFound = await db.query.forms.findFirst({
     where: and(
       or(
         ilike(forms.name, `%${cleaned}%`),
@@ -57,7 +57,16 @@ async function resolveFormId(idOrSlug: string): Promise<string | null> {
     ),
     columns: { id: true },
   });
-  return found?.id || null;
+  if (activeFound?.id) return activeFound.id;
+
+  const anyFound = await db.query.forms.findFirst({
+    where: or(
+      ilike(forms.name, `%${cleaned}%`),
+      ilike(forms.name, `%${idOrSlug}%`)
+    ),
+    columns: { id: true },
+  });
+  return anyFound?.id || null;
 }
 
 async function verifyGoogleIdToken(token: string): Promise<{ email: string; name?: string } | null> {
@@ -345,27 +354,51 @@ export async function formRoutes(app: FastifyInstance) {
   app.get("/:id/public", async (req, reply) => {
     const { id: rawId } = req.params as { id: string };
     const id = await resolveFormId(rawId);
-    if (!id) return reply.code(404).send({ success: false, error: "Form not found or inactive" });
+    if (!id) return reply.code(404).send({ success: false, error: "Form not found", notFound: true });
 
     const { preview, sessionId, respondentEmail } = req.query as { preview?: string, sessionId?: string, respondentEmail?: string };
     const form = await db.query.forms.findFirst({
-      where: preview === 'true' ? eq(forms.id, id) : and(eq(forms.id, id), eq(forms.status, "active")),
+      where: eq(forms.id, id),
       columns: {
         id: true,
         name: true,
+        status: true,
         schema: true,
         design: true,
         settings: true,
         submissions: true,
       }
     });
-    
-    if (!form) return reply.code(404).send({ success: false, error: "Form not found or inactive" });
+
+    if (!form) return reply.code(404).send({ success: false, error: "Form not found", notFound: true });
 
     const formSettings = (form.settings || {}) as any;
 
-    // Check if form is expired or reached max submissions limit
+    // Check if form is inactive, draft, expired, or reached max submissions limit
     if (preview !== 'true') {
+      if (form.status !== "active") {
+        const defaultMsg =
+          form.status === "draft"
+            ? "This form is not yet accepting responses."
+            : "This form is no longer accepting responses.";
+        return reply.send({
+          success: true,
+          data: {
+            id: form.id,
+            name: form.name,
+            status: form.status,
+            design: form.design,
+            schema: [],
+            settings: {
+              closedMessage: formSettings.closedMessage,
+            },
+            isClosed: true,
+            closedReason: form.status === "draft" ? "draft" : "inactive",
+            closedMessage: formSettings.closedMessage || defaultMsg,
+          }
+        });
+      }
+
       const now = Date.now();
       const isExpired = !!(formSettings.expiresAt && new Date(formSettings.expiresAt).getTime() <= now);
       const isMaxReached = !!(formSettings.maxSubmissions && Number(formSettings.maxSubmissions) > 0 && (form.submissions || 0) >= Number(formSettings.maxSubmissions));
@@ -374,7 +407,14 @@ export async function formRoutes(app: FastifyInstance) {
         return reply.send({
           success: true,
           data: {
-            ...form,
+            id: form.id,
+            name: form.name,
+            status: form.status,
+            design: form.design,
+            schema: [],
+            settings: {
+              closedMessage: formSettings.closedMessage,
+            },
             isClosed: true,
             closedReason: isExpired ? "expired" : "max_submissions",
             closedMessage: formSettings.closedMessage || (isExpired ? "This form has expired and is no longer accepting responses." : "This form has reached the maximum number of responses."),
@@ -454,6 +494,14 @@ export async function formRoutes(app: FastifyInstance) {
     const id = await resolveFormId(rawId);
     if (!id) return reply.code(404).send({ success: false, error: "Form not found" });
 
+    const activeForm = await db.query.forms.findFirst({
+      where: and(eq(forms.id, id), eq(forms.status, "active")),
+      columns: { id: true },
+    });
+    if (!activeForm) {
+      return reply.send({ success: true });
+    }
+
     const { respondentEmail } = (req.body as any) || {};
 
     if (!respondentEmail || !respondentEmail.includes("@")) {
@@ -496,16 +544,23 @@ export async function formRoutes(app: FastifyInstance) {
   }, async (req, reply) => {
     const { id: rawId } = req.params as { id: string };
     const id = await resolveFormId(rawId);
-    if (!id) return reply.code(404).send({ success: false, error: "Form not found or inactive" });
+    if (!id) return reply.code(404).send({ success: false, error: "Form not found" });
 
     const { data, recaptchaToken, respondent } = submitSchema.parse(req.body);
 
     const form = await db.query.forms.findFirst({
-      where: and(eq(forms.id, id), eq(forms.status, "active")),
+      where: eq(forms.id, id),
     });
 
-    if (!form) return reply.code(404).send({ success: false, error: "Form not found or inactive" });
+    if (!form) return reply.code(404).send({ success: false, error: "Form not found" });
     const settings = (form.settings || {}) as any;
+
+    if (form.status !== "active") {
+      return reply.code(400).send({
+        success: false,
+        error: settings.closedMessage || "This form is no longer accepting responses.",
+      });
+    }
 
     // Check expiry & submission limits
     const now = Date.now();
