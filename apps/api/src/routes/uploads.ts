@@ -352,8 +352,8 @@ export async function uploadRoutes(app: FastifyInstance) {
   /**
    * GET /v1/uploads/file
    * Query params: ?key=<s3-key>&download=1
-   * Streams the S3 object directly to client with correct Content-Type,
-   * caching, and cross-origin headers. Works seamlessly in <img>, <iframe>, and downloads.
+   * Streams the S3 object directly to client with HTTP Range (206 Partial Content) support,
+   * proper Content-Type, caching, and safe media-compatible security headers.
    */
   app.get("/file", async (req, reply) => {
     let { key, download } = (req.query || {}) as { key?: string; download?: string };
@@ -377,37 +377,96 @@ export async function uploadRoutes(app: FastifyInstance) {
     }
 
     const freshUrl = getPresignedGetUrl(key, 300);
+    const requestHeaders: Record<string, string> = {};
+    if (req.headers.range) {
+      requestHeaders["Range"] = req.headers.range;
+    }
 
-    return new Promise<void>((resolve, reject) => {
-      https
-        .get(freshUrl, (s3Res) => {
-          if (!s3Res.statusCode || s3Res.statusCode >= 400) {
-            reply
-              .status(s3Res.statusCode || 404)
-              .header("Cross-Origin-Resource-Policy", "cross-origin")
-              .header("Access-Control-Allow-Origin", "*")
-              .send({ success: false, error: "File not found in S3" });
+    const inferContentType = (fileKey: string, upstreamType?: string): string => {
+      if (upstreamType && upstreamType !== "application/octet-stream" && upstreamType !== "binary/octet-stream") {
+        return upstreamType;
+      }
+      const ext = fileKey.split(".").pop()?.toLowerCase() || "";
+      const mimeMap: Record<string, string> = {
+        mp4: "video/mp4",
+        m4v: "video/mp4",
+        webm: "video/webm",
+        mov: "video/quicktime",
+        mkv: "video/x-matroska",
+        avi: "video/x-msvideo",
+        ogv: "video/ogg",
+        mp3: "audio/mpeg",
+        wav: "audio/wav",
+        m4a: "audio/mp4",
+        pdf: "application/pdf",
+        png: "image/png",
+        jpg: "image/jpeg",
+        jpeg: "image/jpeg",
+        webp: "image/webp",
+        gif: "image/gif",
+        svg: "image/svg+xml",
+        zip: "application/zip",
+      };
+      return mimeMap[ext] || upstreamType || "application/octet-stream";
+    };
+
+    return new Promise<void>((resolve) => {
+      const s3Req = https
+        .get(freshUrl, { headers: requestHeaders }, (s3Res) => {
+          const status = s3Res.statusCode || 500;
+          if (status >= 400) {
+            s3Res.resume();
+            if (!reply.sent) {
+              reply
+                .status(status)
+                .header("Cross-Origin-Resource-Policy", "cross-origin")
+                .header("Access-Control-Allow-Origin", "*")
+                .send({ success: false, error: status === 416 ? "Requested range not satisfiable" : "File not found in S3" });
+            }
             return resolve();
           }
 
+          const contentType = inferContentType(key!, s3Res.headers["content-type"]);
+          const lowerType = contentType.toLowerCase();
+          const lowerKey = key!.toLowerCase();
+          const isScriptable =
+            lowerType.includes("html") ||
+            lowerType.includes("svg") ||
+            lowerType.includes("xml") ||
+            lowerType.includes("javascript") ||
+            lowerKey.endsWith(".html") ||
+            lowerKey.endsWith(".htm") ||
+            lowerKey.endsWith(".svg");
+
           reply
-            .status(200)
-            .header(
-              "Content-Type",
-              s3Res.headers["content-type"] || "application/octet-stream"
-            )
+            .status(status === 206 ? 206 : 200)
+            .header("Content-Type", contentType)
+            .header("Accept-Ranges", s3Res.headers["accept-ranges"] || "bytes")
             .header("Cross-Origin-Resource-Policy", "cross-origin")
             .header("Access-Control-Allow-Origin", "*")
+            .header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges")
             .header("X-Content-Type-Options", "nosniff")
-            .header("Content-Security-Policy", "default-src 'none'; sandbox")
             .header("Cache-Control", "public, max-age=604800, immutable");
 
+          if (isScriptable) {
+            reply.header("Content-Security-Policy", "default-src 'none'; sandbox");
+          } else {
+            // Allow native browser media/PDF viewers while strictly disabling script execution
+            reply.header(
+              "Content-Security-Policy",
+              "default-src 'self' 'unsafe-inline' blob: data:; media-src * blob: data:; img-src * blob: data:; script-src 'none'; form-action 'none';"
+            );
+          }
+
+          if (s3Res.headers["content-range"]) {
+            reply.header("Content-Range", s3Res.headers["content-range"]);
+          }
           if (s3Res.headers["content-length"]) {
             reply.header("Content-Length", s3Res.headers["content-length"]);
           }
 
-          if (download === "1") {
-            const filename = (key as string).split("/").pop() || "download";
+          const filename = (key as string).split("/").pop() || "download";
+          if (download === "1" || isScriptable) {
             reply.header("Content-Disposition", `attachment; filename="${filename}"`);
           } else {
             reply.header("Content-Disposition", "inline");
@@ -431,6 +490,13 @@ export async function uploadRoutes(app: FastifyInstance) {
           }
           resolve();
         });
+
+      reply.raw.on("close", () => {
+        if (!reply.raw.writableEnded && !s3Req.destroyed) {
+          s3Req.destroy();
+        }
+        resolve();
+      });
     });
   });
 }

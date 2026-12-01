@@ -1169,37 +1169,61 @@ export default function FormSubmissionsPage() {
                           </div>
 
                           <div className="text-sm text-gray-900 mt-1 whitespace-pre-wrap break-words">
-                            {/* File / Resume Box */}
-                            {typeof val === "object" && val !== null && (val.url || val.data) && val.name ? (
-                              <div className="p-3.5 bg-indigo-50/70 border border-indigo-200 rounded-xl flex items-center justify-between gap-3">
-                                <div className="flex items-center gap-3 min-w-0">
-                                  <div className="w-10 h-10 rounded-lg bg-white border border-indigo-200 flex items-center justify-center shrink-0 text-indigo-600">
-                                    <FileText size={20} />
-                                  </div>
-                                  <div className="min-w-0">
-                                    <div className="font-bold text-gray-900 text-xs truncate">{val.name}</div>
-                                    <div className="text-[11px] text-gray-500">{val.size || "Attached file"}</div>
+                            {/* File / Video / Resume Box */}
+                            {typeof val === "object" && val !== null && (val.url || val.data) && val.name ? (() => {
+                              const fileUrl = val.url || val.data;
+                              const downloadUrl =
+                                typeof fileUrl === "string" && fileUrl.includes("/v1/uploads/file")
+                                  ? `${fileUrl}${fileUrl.includes("?") ? "&" : "?"}download=1`
+                                  : fileUrl;
+                              const isVideoFile =
+                                val.type?.startsWith("video/") ||
+                                /\.(mp4|webm|mov|m4v|ogv|avi|mkv)$/i.test(val.name);
+
+                              return (
+                                <div className="space-y-3">
+                                  {isVideoFile && typeof fileUrl === "string" && (
+                                    <div className="rounded-xl overflow-hidden bg-black border border-gray-200 shadow-xs">
+                                      <video
+                                        src={fileUrl}
+                                        controls
+                                        preload="metadata"
+                                        playsInline
+                                        className="w-full max-h-[360px] object-contain"
+                                      />
+                                    </div>
+                                  )}
+                                  <div className="p-3.5 bg-indigo-50/70 border border-indigo-200 rounded-xl flex items-center justify-between gap-3">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                      <div className="w-10 h-10 rounded-lg bg-white border border-indigo-200 flex items-center justify-center shrink-0 text-indigo-600">
+                                        <FileText size={20} />
+                                      </div>
+                                      <div className="min-w-0">
+                                        <div className="font-bold text-gray-900 text-xs truncate">{val.name}</div>
+                                        <div className="text-[11px] text-gray-500">{val.size || "Attached file"}</div>
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <a
+                                        href={fileUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-gray-200 hover:bg-gray-50 text-indigo-700 flex items-center gap-1 transition-colors shadow-2xs"
+                                      >
+                                        <Eye size={12} /> View
+                                      </a>
+                                      <a
+                                        href={downloadUrl}
+                                        download={val.name}
+                                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 flex items-center gap-1 transition-colors shadow-2xs"
+                                      >
+                                        <Download size={12} /> Download
+                                      </a>
+                                    </div>
                                   </div>
                                 </div>
-                                <div className="flex items-center gap-2 shrink-0">
-                                  <a
-                                    href={val.url || val.data}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-gray-200 hover:bg-gray-50 text-indigo-700 flex items-center gap-1 transition-colors shadow-2xs"
-                                  >
-                                    <Eye size={12} /> View
-                                  </a>
-                                  <a
-                                    href={val.url || val.data}
-                                    download={val.name}
-                                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 flex items-center gap-1 transition-colors shadow-2xs"
-                                  >
-                                    <Download size={12} /> Download
-                                  </a>
-                                </div>
-                              </div>
-                            ) : /* Phone number with direct WhatsApp */
+                              );
+                            })() : /* Phone number with direct WhatsApp */
                             isPhone && val && wa ? (
                               <div className="flex items-center gap-3">
                                 <span className="font-mono text-base font-bold text-gray-900">{String(val)}</span>
