@@ -31,6 +31,7 @@ import {
   SlidersHorizontal,
   ChevronDown,
   Sparkles,
+  Power,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { formatIST } from "@/lib/dateUtils";
@@ -81,6 +82,7 @@ export default function FormSubmissionsPage() {
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<"all" | "google_verified" | "with_resume">("all");
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
+  const [togglingStatus, setTogglingStatus] = useState(false);
 
   const { isViewer } = useRole();
 
@@ -249,6 +251,37 @@ export default function FormSubmissionsPage() {
       });
     } catch (err) {
       console.error("Failed to toggle notification", err);
+    }
+  }
+
+  // Toggle Active / Inactive Form Status
+  async function toggleFormStatus() {
+    if (!form || togglingStatus) return;
+    const prevStatus = form.status;
+    const nextStatus = prevStatus === "active" ? "inactive" : "active";
+    setTogglingStatus(true);
+
+    setForm((prev: any) => ({ ...prev, status: nextStatus }));
+
+    try {
+      const res = await fetch(`${API}/v1/forms/${formId}/status`, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const json = await res.json();
+      if (!json.success) {
+        setForm((prev: any) => ({ ...prev, status: prevStatus }));
+        alert(json.error || "Failed to update form status");
+      }
+    } catch {
+      setForm((prev: any) => ({ ...prev, status: prevStatus }));
+      alert("Network error updating form status");
+    } finally {
+      setTogglingStatus(false);
     }
   }
 
@@ -496,6 +529,44 @@ export default function FormSubmissionsPage() {
                     <span>Excel</span>
                   </button>
                 </div>
+              )}
+
+              {/* Form Status Toggle (Active / Inactive) */}
+              {!isViewer && form && (
+                <button
+                  type="button"
+                  onClick={toggleFormStatus}
+                  disabled={togglingStatus}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 border transition-all shadow-2xs disabled:opacity-60 ${
+                    form.status === "active"
+                      ? "bg-emerald-50 text-emerald-800 border-emerald-300/90 hover:bg-emerald-100"
+                      : "bg-amber-50 text-amber-800 border-amber-300/90 hover:bg-amber-100"
+                  }`}
+                  title={
+                    form.status === "active"
+                      ? "Form is ACTIVE and accepting responses. Click to close/deactivate."
+                      : "Form is INACTIVE (closed). Click to activate and accept responses."
+                  }
+                >
+                  {togglingStatus ? (
+                    <RefreshCw size={13} className="animate-spin" />
+                  ) : (
+                    <Power
+                      size={13}
+                      className={form.status === "active" ? "text-emerald-600" : "text-amber-600"}
+                    />
+                  )}
+                  <span>
+                    Status:{" "}
+                    <strong>
+                      {form.status === "active"
+                        ? "Active"
+                        : form.status === "draft"
+                        ? "Draft"
+                        : "Inactive"}
+                    </strong>
+                  </span>
+                </button>
               )}
 
               {/* Notifications Toggle */}

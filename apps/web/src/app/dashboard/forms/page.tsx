@@ -6,6 +6,7 @@ import * as XLSX from "xlsx";
 import Link from "next/link";
 import { format } from "date-fns";
 import { useRole } from "@/lib/useRole";
+import { ConfirmModal } from "@/components/ConfirmModal";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 const FORMS_URL = process.env.NEXT_PUBLIC_FORMS_URL ?? "https://forms.qwikmailer.in";
@@ -129,6 +130,8 @@ export default function FormsPage() {
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [exportingCsv, setExportingCsv] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
+  const [formToDelete, setFormToDelete] = useState<any>(null);
+  const [deletingForm, setDeletingForm] = useState(false);
   const { isViewer } = useRole();
 
   // Group templates by category
@@ -318,21 +321,58 @@ export default function FormsPage() {
     } catch { alert("Network error"); }
   }
 
-  async function deleteForm(id: string) {
-    if (!confirm("Are you sure you want to delete this form? This will also delete all its submission data.")) return;
+  async function confirmDeleteForm() {
+    if (!formToDelete) return;
+    setDeletingForm(true);
     try {
-      const res = await fetch(`${API}/v1/forms/${id}`, {
+      const res = await fetch(`${API}/v1/forms/${formToDelete.id}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${getToken()}` },
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ confirmName: formToDelete.name }),
       });
       const json = await res.json();
       if (json.success) {
-        setForms(forms.filter(f => f.id !== id));
+        setForms((prev) => prev.filter((f) => f.id !== formToDelete.id));
+        setFormToDelete(null);
       } else {
         alert(json.error ?? "Failed to delete");
       }
     } catch {
       alert("Network error");
+    } finally {
+      setDeletingForm(false);
+    }
+  }
+
+  async function toggleFormStatus(formId: string, e?: React.MouseEvent) {
+    if (e) e.stopPropagation();
+    if (isViewer) return;
+    const targetForm = forms.find((f) => f.id === formId);
+    if (!targetForm) return;
+    const nextStatus = targetForm.status === "active" ? "inactive" : "active";
+
+    setForms((prev) => prev.map((f) => (f.id === formId ? { ...f, status: nextStatus } : f)));
+
+    try {
+      const res = await fetch(`${API}/v1/forms/${formId}/status`, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const json = await res.json();
+      if (!json.success) {
+        setForms((prev) => prev.map((f) => (f.id === formId ? targetForm : f)));
+        alert(json.error || "Failed to update form status");
+      }
+    } catch {
+      setForms((prev) => prev.map((f) => (f.id === formId ? targetForm : f)));
+      alert("Network error updating form status");
     }
   }
 
@@ -536,16 +576,32 @@ export default function FormsPage() {
             {forms.map(form => (
               <div key={form.id} className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-md transition-all group flex flex-col">
                 {/* Thumbnail Preview area */}
-                <div className="h-44 w-full bg-gray-50 relative overflow-hidden border-b border-gray-100 pointer-events-none flex justify-center">
+                <div className="h-44 w-full bg-gray-50 relative overflow-hidden border-b border-gray-100 flex justify-center">
                   <div className="absolute top-3 right-3 z-10 pointer-events-auto">
-                    <span className={`text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded-md shadow-sm ${form.status === 'active' ? 'bg-green-500 text-white' : 'bg-gray-400 text-white'}`}>
-                      {form.status}
-                    </span>
+                    {isViewer ? (
+                      <span className={`text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded-md shadow-sm ${form.status === 'active' ? 'bg-green-500 text-white' : 'bg-gray-400 text-white'}`}>
+                        {form.status}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => toggleFormStatus(form.id, e)}
+                        title={form.status === "active" ? "Form is ACTIVE. Click to deactivate/close." : "Form is INACTIVE. Click to activate."}
+                        className={`text-[9px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md shadow-sm transition-all cursor-pointer flex items-center gap-1 ${
+                          form.status === "active"
+                            ? "bg-green-500 hover:bg-green-600 text-white"
+                            : "bg-gray-500 hover:bg-gray-600 text-white"
+                        }`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${form.status === "active" ? "bg-white animate-pulse" : "bg-gray-300"}`} />
+                        {form.status}
+                      </button>
+                    )}
                   </div>
-                  <div style={{ width: '500px', height: '600px', transform: 'scale(0.65)', transformOrigin: 'top center', marginTop: '-15px' }}>
+                  <div className="pointer-events-none" style={{ width: '500px', height: '600px', transform: 'scale(0.65)', transformOrigin: 'top center', marginTop: '-15px' }}>
                     <iframe src={`/f/${form.id}?preview=true`} className="w-full h-full border-0 pointer-events-none bg-transparent" tabIndex={-1} scrolling="no" />
                   </div>
-                  <div className="absolute inset-0 bg-transparent" /> {/* Overlay to capture clicks */}
+                  <div className="absolute inset-0 bg-transparent pointer-events-none" /> {/* Overlay to capture clicks */}
                 </div>
                 
                 <div className="p-4 flex-1 flex flex-col">
@@ -631,7 +687,8 @@ export default function FormsPage() {
                   </div>
                   {!isViewer && (
                     <button 
-                      onClick={() => deleteForm(form.id)}
+                      onClick={() => setFormToDelete(form)}
+                      title="Delete Form"
                       className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
                     >
                       <Trash2 size={16} />
@@ -905,6 +962,20 @@ export default function FormsPage() {
           </div>
         );
       })()}
+
+      {/* Name-Confirmed Delete Form Modal */}
+      <ConfirmModal
+        isOpen={Boolean(formToDelete)}
+        title="Delete Form Permanently?"
+        message={`This action cannot be undone. All submissions (${formToDelete?.submissions ?? 0}) and analytics for "${formToDelete?.name ?? ""}" will be permanently deleted.`}
+        confirmText="Delete Form"
+        cancelText="Cancel"
+        requiredConfirmationText={formToDelete?.name || ""}
+        isLoading={deletingForm}
+        isDestructive={true}
+        onConfirm={confirmDeleteForm}
+        onCancel={() => setFormToDelete(null)}
+      />
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { format } from "date-fns";
+import { ConfirmModal } from "@/components/ConfirmModal";
 
 interface AdminForm {
   id: string;
@@ -40,6 +41,7 @@ export default function AdminFormsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [formToDelete, setFormToDelete] = useState<AdminForm | null>(null);
 
   const fetchForms = async (p = page, q = search, s = statusFilter) => {
     try {
@@ -105,21 +107,23 @@ export default function AdminFormsPage() {
     }
   };
 
-  const handleDeleteForm = async (form: AdminForm) => {
-    if (!confirm(`Are you sure you want to PERMANENTLY delete form "${form.name}"? This action cannot be undone.`)) {
-      return;
-    }
+  const handleDeleteForm = (form: AdminForm) => {
+    setFormToDelete(form);
+  };
 
+  const confirmDeleteForm = async () => {
+    if (!formToDelete) return;
     try {
-      setActionLoading(form.id);
+      setActionLoading(formToDelete.id);
       const token = localStorage.getItem("mf_access_token");
       const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-      const res = await fetch(`${API}/v1/admin/forms/${form.id}`, {
+      const res = await fetch(`${API}/v1/admin/forms/${formToDelete.id}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
       if (data.success) {
+        setFormToDelete(null);
         fetchForms();
       } else {
         alert(data.error || "Failed to delete form");
@@ -351,6 +355,19 @@ export default function AdminFormsPage() {
           </div>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={Boolean(formToDelete)}
+        title="Delete Form Permanently?"
+        message={`This action cannot be undone. Form "${formToDelete?.name ?? ""}" and all of its submissions (${formToDelete?.submissions ?? 0}) will be permanently deleted.`}
+        confirmText="Delete Form"
+        cancelText="Cancel"
+        requiredConfirmationText={formToDelete?.name || ""}
+        isLoading={Boolean(formToDelete && actionLoading === formToDelete.id)}
+        isDestructive={true}
+        onConfirm={confirmDeleteForm}
+        onCancel={() => setFormToDelete(null)}
+      />
     </div>
   );
 }

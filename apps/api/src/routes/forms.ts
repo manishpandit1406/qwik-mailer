@@ -166,6 +166,30 @@ export async function formRoutes(app: FastifyInstance) {
     return reply.send({ success: true, data: updatedForm });
   });
 
+  // PATCH /v1/forms/:id/status
+  app.patch("/:id/status", { preHandler: [authenticate, requireScope("forms:write")] }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const { status } = z.object({
+      status: z.enum(["active", "draft", "inactive"]),
+    }).parse(req.body);
+
+    const form = await db.query.forms.findFirst({
+      where: eq(forms.id, id),
+    });
+    if (!form) return reply.code(404).send({ success: false, error: "Form not found" });
+
+    const hasAccess = await canAccessForm(form.teamId, req.user, ["owner", "admin", "member"]);
+    if (!hasAccess) return reply.code(403).send({ success: false, error: "Forbidden: Insufficient permissions to update form status" });
+
+    const [updated] = await db
+      .update(forms)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(forms.id, id))
+      .returning();
+
+    return reply.send({ success: true, data: updated });
+  });
+
   // PATCH /v1/forms/:id/notifications
   app.patch("/:id/notifications", { preHandler: [authenticate, requireScope("forms:write")] }, async (req, reply) => {
     const { id } = req.params as { id: string };
@@ -208,6 +232,11 @@ export async function formRoutes(app: FastifyInstance) {
 
     const hasAccess = await canAccessForm(form.teamId, req.user, ["owner", "admin"]);
     if (!hasAccess) return reply.code(403).send({ success: false, error: "Forbidden" });
+
+    const body = (req.body || {}) as { confirmName?: string };
+    if (body.confirmName !== undefined && body.confirmName.trim() !== form.name.trim()) {
+      return reply.code(400).send({ success: false, error: "Form name confirmation does not match." });
+    }
 
     const [deletedForm] = await db.delete(forms)
       .where(eq(forms.id, id))
