@@ -289,7 +289,7 @@ export default function BillingPage() {
               {data.plan === planObj.id ? (
                 <button disabled className="w-full btn-secondary opacity-50 cursor-not-allowed">Current Plan</button>
               ) : planObj.id === 'custom' ? (
-                <a href="mailto:sales@qwikmailer.com" className="w-full btn-secondary text-center block">Contact Sales</a>
+                <a href="mailto:support@qwikmailer.in" className="w-full btn-secondary text-center block">Contact Sales</a>
               ) : (
                 <button 
                   onClick={() => simulateUpgrade(planObj.id)} 

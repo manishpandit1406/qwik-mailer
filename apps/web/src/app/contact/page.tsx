@@ -173,7 +173,11 @@ export default function ContactPage() {
                   <MailIcon size={20} className="text-gray-400 mt-1" />
                   <div>
                     <p className="font-medium text-gray-900">Email</p>
-                    <a href="mailto:support@qwikmailer.in" className="hover:text-black transition-colors">support@qwikmailer.in</a>
+                    <div className="space-y-1 text-sm">
+                      <div>Support: <a href="mailto:support@qwikmailer.in" className="hover:text-black transition-colors">support@qwikmailer.in</a></div>
+                      <div>Abuse Desk: <a href="mailto:abuse@qwikmailer.in" className="hover:text-black transition-colors">abuse@qwikmailer.in</a></div>
+                      <div>Privacy: <a href="mailto:privacy@qwikmailer.in" className="hover:text-black transition-colors">privacy@qwikmailer.in</a></div>
+                    </div>
                   </div>
                 </div>
                 

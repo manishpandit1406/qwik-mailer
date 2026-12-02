@@ -144,7 +144,7 @@ function PricingCard({
         ))}
       </ul>
       <Link
-        href={name === "Custom" ? "mailto:sales@qwikmailer.com" : "/register"}
+        href={name === "Custom" ? "mailto:support@qwikmailer.in" : "/register"}
         className={`w-full text-center block ${highlighted ? "bg-gray-900 hover:bg-gray-800 text-white shadow-md" : "btn-secondary border-gray-200 hover:border-indigo-300 bg-gray-50 hover:bg-indigo-50 text-gray-900"} font-semibold rounded-lg px-4 py-3 text-sm transition-all`}
       >
         {cta}
