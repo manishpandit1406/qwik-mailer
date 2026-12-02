@@ -48,6 +48,7 @@ export function Footer() {
     legal: [
       { name: "Terms of Service", href: "/terms" },
       { name: "Privacy Policy", href: "/privacy" },
+      { name: "Acceptable Use & Anti-Spam", href: "/aup" },
       { name: "Cookie Policy", href: "/cookie" },
       { name: "DPA", href: "/dpa" },
     ],
@@ -67,7 +68,7 @@ export function Footer() {
               <span className="text-black tracking-tight text-lg">Qwikmailer</span>
             </Link>
             <p className="text-gray-500 text-sm leading-relaxed max-w-xs mb-6">
-              The AI-native email infrastructure for modern developers. Send, track, and optimize with confidence.
+              Transactional email API, authenticated SMTP relay, and inbound routing built for modern software teams.
             </p>
             <div className="flex items-center gap-4 text-gray-400">
               <a href="#" className="hover:text-black transition-colors">
@@ -82,8 +83,8 @@ export function Footer() {
             </div>
 
             <div className="mt-8">
-              <h4 className="font-bold text-black mb-2 text-sm">Subscribe to our newsletter</h4>
-              <p className="text-gray-500 text-xs mb-3">Get the latest news and updates delivered to your inbox.</p>
+              <h4 className="font-bold text-black mb-2 text-sm">Platform &amp; API Updates</h4>
+              <p className="text-gray-500 text-xs mb-3">Receive release notes, API changelog, and infrastructure status alerts.</p>
               
               {status === "success" ? (
                 <div className="text-sm text-green-600 bg-green-50 px-3 py-2 rounded border border-green-200">

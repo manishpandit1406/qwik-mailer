@@ -88,11 +88,11 @@ export default function AboutPage() {
 
       <main className="max-w-3xl mx-auto px-6 py-20 pb-32">
         <h1 className="text-4xl md:text-5xl font-black text-black mb-4 tracking-tight">About Qwik Mailer</h1>
-        <p className="text-gray-500 mb-12">Building the future of email infrastructure.</p>
+        <p className="text-gray-500 mb-12">Building reliable transactional email &amp; inbound SMTP infrastructure.</p>
 
         <div className="prose prose-gray max-w-none text-gray-600 space-y-6 [&>h2]:text-2xl [&>h2]:font-bold [&>h2]:text-black [&>h2]:mt-10 [&>h2]:mb-4 [&>p]:leading-relaxed [&>ul]:list-disc [&>ul]:pl-6 [&>ul]:space-y-2 [&_strong]:text-black">
           <p>
-            Qwik Mailer was founded with a simple mission: to make email delivery reliable, fast, and accessible for developers. We understand that transactional emails are critical to your application's success, and we've built an infrastructure you can trust.
+            Qwik Mailer was founded with a simple mission: to make transactional email delivery and inbound email routing reliable, fast, and accessible for developers. We understand that application-critical emails — from OTPs and password resets to invoices and support replies — must reach the inbox every time.
           </p>
 
           <h2>Our Story</h2>

@@ -117,25 +117,25 @@ export default function PrivacyPage() {
             
             <h2 id="introduction">1. Introduction</h2>
             <p>
-              At Qwik Mailer, we prioritize your privacy and data security. This Privacy Policy explains how we collect, use, process, and safeguard your personal information when you visit our website, use our application, or integrate with our email automation infrastructure.
+              At Qwik Mailer, we prioritize your privacy, network security, and email integrity. This Privacy Policy explains how we collect, use, process, and safeguard personal information when you visit our website, authenticate with our dashboard, or route outbound and inbound transactional emails through our SMTP servers and REST API.
             </p>
 
             <h2 id="information-collection">2. Information We Collect</h2>
-            <p>We collect information strictly necessary to provide a reliable email delivery service and protect our network reputation:</p>
+            <p>We collect information strictly necessary to provide reliable transactional email transmission, inbound parsing, and abuse-prevention diagnostics:</p>
             <ul>
-              <li><strong>Account & Billing Data:</strong> Your name, email address, API keys, password (encrypted), and payment information provided during registration and subscription.</li>
-              <li><strong>Transmission & Recipient Data:</strong> Email addresses, metadata, variables, and body content you transmit through our API or SMTP servers for final delivery.</li>
-              <li><strong>Engagement Data:</strong> If open and click tracking is enabled, we collect IP addresses, User-Agents, and timestamps via tracking pixels to report on email engagement.</li>
-              <li><strong>Suppression Data:</strong> We automatically collect and permanently store email addresses that hard bounce or report spam to protect sender reputation.</li>
+              <li><strong>Account &amp; Billing Data:</strong> Your name, organization details, verified domain records, API keys, SMTP credentials (encrypted), and billing information provided during registration.</li>
+              <li><strong>Transactional Transmission &amp; Inbound Data:</strong> Envelope sender/recipient addresses, headers (Message-ID, SPF/DKIM/DMARC alignment), attachments, and payload content transmitted or received through our authenticated SMTP relay, REST API, or inbound webhook endpoints.</li>
+              <li><strong>Delivery &amp; Diagnostic Telemetry:</strong> SMTP status responses, latency metrics, IP/User-Agent events (when diagnostics/tracking are enabled), and webhook delivery logs.</li>
+              <li><strong>Suppression Data:</strong> We automatically record and retain email addresses that generate hard bounces or spam complaints to prevent repeat unauthorized delivery and protect network reputation.</li>
             </ul>
 
-            <h2 id="data-usage">3. How We Process & Use Your Information</h2>
-            <p>We use the collected information for the following core purposes:</p>
+            <h2 id="data-usage">3. How We Process &amp; Use Your Information</h2>
+            <p>We use the collected information for the following core operational and security purposes:</p>
             <ul>
-              <li><strong>Email Delivery:</strong> To securely transmit your email content to upstream providers (AWS SES) for final delivery.</li>
-              <li><strong>Reputation Protection:</strong> We use AWS SNS webhooks to automatically monitor bounces and spam complaints. Any recipient who bounces or complains is immediately added to an isolated suppression list.</li>
-              <li><strong>Analytics:</strong> To provide you with accurate delivery rates, open rates, and geographic engagement metrics within your dashboard.</li>
-              <li><strong>Compliance:</strong> To inject mandatory "List-Unsubscribe" headers and manage opt-out requests automatically.</li>
+              <li><strong>Outbound &amp; Inbound Email Routing:</strong> To authenticate, sign (DKIM), transmit application-triggered transactional emails, and route parsed inbound messages to your configured webhooks.</li>
+              <li><strong>Abuse &amp; Reputation Protection:</strong> To inspect automated bounce and complaint feedback loops in real time, enforce rate limits, and automatically isolate hard-bouncing or complaining addresses via our global suppression list.</li>
+              <li><strong>Delivery Diagnostics:</strong> To provide accurate delivery status, SMTP logs, bounce reasons, and domain health metrics within your dashboard.</li>
+              <li><strong>Compliance:</strong> To enforce SPF/DKIM/DMARC domain authentication, honor opt-out and suppression rules, and respond promptly to abuse inquiries.</li>
             </ul>
 
             <h2 id="sharing">4. Data Sharing & Sub-processors</h2>
@@ -154,13 +154,15 @@ export default function PrivacyPage() {
             </p>
             <ul>
               <li>You may export your account data at any time from the dashboard.</li>
-              <li>You may request full account deletion, which will purge your active lists and campaign history. Note: Suppression lists (bounces/complaints) are exempt from deletion to comply with federal anti-spam laws.</li>
+              <li>You may request full account deletion, which will purge your active templates, recipient records, and transactional log history within 30 days. Note: Suppression lists (hard bounces and spam complaints) are exempt from deletion to comply with anti-spam laws and prevent unwanted re-delivery.</li>
             </ul>
 
             <h2 id="contact">7. Contact Us</h2>
             <p>
               If you have questions, concerns, or wish to exercise your privacy rights, please contact our Data Protection Officer at: <br/>
-              <strong>privacy@qwikmailer.in</strong>
+              <strong>privacy@qwikmailer.in</strong> <br/>
+              For network abuse, spam complaints, or urgent deliverability inquiries, contact our Abuse Desk at: <br/>
+              <strong>abuse@qwikmailer.in</strong>
             </p>
           </div>
         </div>

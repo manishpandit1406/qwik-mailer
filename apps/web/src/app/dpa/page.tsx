@@ -126,11 +126,11 @@ export default function DPAPage() {
             </p>
 
             <h2 id="processing">3. Processing of Personal Data</h2>
-            <p>Qwik Mailer processes personal data strictly to provide our email automation and delivery service. The scope includes:</p>
+            <p>Qwik Mailer processes personal data strictly to provide transactional email transmission and inbound email routing services. The scope includes:</p>
             <ul>
-              <li><strong>Recipient Details:</strong> Email addresses and names provided via API or SMTP for the purpose of transmission.</li>
-              <li><strong>Template Variables:</strong> Dynamic variables injected into emails or PDFs (e.g., scores, certificates, custom identifiers).</li>
-              <li><strong>Engagement Data:</strong> IP addresses and User-Agent strings collected via tracking pixels when recipients open or click emails to provide analytical reports.</li>
+              <li><strong>Envelope &amp; Recipient Details:</strong> Email addresses and display names provided via REST API, authenticated SMTP, or inbound MX routing for the purpose of message delivery.</li>
+              <li><strong>Template Variables:</strong> Dynamic variables injected into transactional emails or documents (e.g., OTP codes, invoice IDs, verification links).</li>
+              <li><strong>Delivery &amp; Diagnostic Telemetry:</strong> SMTP delivery status logs, timestamps, and diagnostic headers processed for deliverability monitoring and troubleshooting.</li>
             </ul>
 
             <h2 id="security">4. Technical & Organizational Security Measures</h2>
@@ -164,7 +164,7 @@ export default function DPAPage() {
               We will provide reasonable assistance to help you fulfill your obligations to respond to requests from data subjects exercising their rights under GDPR/CCPA. 
             </p>
             <p>
-              <strong>Data Retention:</strong> Hard bounces and spam complaints are stored permanently in a suppression list to comply with federal anti-spam regulations. Upon termination of your account, we will delete or anonymize all other personal data (including recipient lists and campaign history) within 30 days, unless required otherwise by law.
+              <strong>Data Retention:</strong> Hard bounces and spam complaints are stored permanently in a suppression list to comply with anti-spam regulations. Upon termination of your account, we will delete or anonymize all other personal data (including verified recipient records and transactional log history) within 30 days, unless required otherwise by law.
             </p>
           </div>
         </div>

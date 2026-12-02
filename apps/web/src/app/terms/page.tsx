@@ -122,29 +122,29 @@ export default function TermsPage() {
 
             <h2 id="service">2. Description of Service</h2>
             <p>
-              Qwik Mailer is a B2B SaaS platform providing developers and businesses with advanced email infrastructure to send, receive, and track transactional and marketing emails through API integration and SMTP. We reserve the right to modify, suspend, or discontinue the Service (or any part thereof) at any time with or without notice.
+              Qwik Mailer is a B2B SaaS platform providing developers and businesses with strictly <strong>transactional email delivery, authenticated SMTP relay, and inbound email routing infrastructure</strong> via REST API and SMTP integration. Supported workloads include application-triggered messages such as one-time passcodes (OTPs), account verifications, password resets, billing invoices, order receipts, system alerts, and solicited inbound email parsing/webhooks. We reserve the right to modify, suspend, or discontinue the Service (or any part thereof) at any time with or without notice.
             </p>
 
-            <h2 id="obligations">3. Account Registration & Obligations</h2>
+            <h2 id="obligations">3. Account Registration &amp; Obligations</h2>
             <p>To use Qwik Mailer, you must register for an account. You agree to:</p>
             <ul>
-              <li>Provide true, accurate, current, and complete corporate and billing information.</li>
-              <li>Maintain a valid, verified sending domain configured with necessary DNS records (SPF, DKIM, and DMARC).</li>
-              <li>Maintain the strict confidentiality of your API keys. You are fully responsible for all activities that occur under your account.</li>
+              <li>Provide true, accurate, current, and complete corporate, technical, and billing information.</li>
+              <li>Maintain a valid, verified sending domain configured with mandatory DNS authentication records (<strong>SPF</strong>, <strong>DKIM</strong>, and <strong>DMARC</strong>).</li>
+              <li>Maintain strict confidentiality of your API keys and SMTP credentials. All SMTP and relay access is strictly authenticated — open or anonymous relaying is prohibited.</li>
             </ul>
 
-            <h2 id="anti-spam">4. Anti-Spam Policy & Deliverability Enforcement</h2>
+            <h2 id="anti-spam">4. Strict Transactional-Only &amp; Anti-Spam Policy</h2>
             <p>
-              Qwik Mailer operates a strict zero-tolerance policy against spam to protect the reputation of our shared IP pools and AWS SES architecture. You explicitly agree <strong>NOT</strong> to:
+              Qwik Mailer operates a strict zero-tolerance policy against spam, unsolicited bulk mail, and abusive traffic to protect the integrity of our outbound and inbound SMTP infrastructure, dedicated IP reputation, and upstream network providers. In accordance with our <Link href="/aup" className="text-blue-600 hover:underline">Acceptable Use Policy</Link>, you explicitly agree <strong>NOT</strong> to:
             </p>
             <ul>
-              <li>Send emails to recipients who have not explicitly and verifiably <strong>opted-in</strong>.</li>
-              <li>Import or send to purchased, rented, scraped, or third-party mailing lists.</li>
-              <li>Send unsolicited bulk commercial messages.</li>
-              <li>Attempt to bypass our automated unsubscribe and suppression mechanisms.</li>
+              <li>Send unsolicited bulk commercial emails, promotional email blasts, cold outreach sequences, or affiliate spam.</li>
+              <li>Send emails to recipients who have not initiated a transaction or explicitly <strong>opted-in</strong> to receive your notification.</li>
+              <li>Import, upload, or transmit to purchased, rented, scraped, or third-party contact lists.</li>
+              <li>Forge email headers, spoof unauthorized domains, run open SMTP relays, or attempt to bypass our rate limits, spam filtering, and automated suppression mechanisms.</li>
             </ul>
             <div className="bg-red-50 text-red-900 p-4 rounded-lg border border-red-100 my-4">
-              <strong>Deliverability Enforcement:</strong> We actively monitor bounce and complaint rates via AWS SNS webhooks in real-time. If your account exceeds a <strong>5% bounce rate</strong> or a <strong>0.1% spam complaint rate</strong>, your account and API access will be immediately and automatically suspended without refund.
+              <strong>Deliverability &amp; Port/Relay Enforcement:</strong> We monitor bounce, deferral, and complaint rates in real time via automated feedback loops and webhooks. If any tenant exceeds a <strong>5% bounce rate</strong> or a <strong>0.1% spam complaint rate</strong>, or engages in non-transactional bulk spamming, outbound sending and API/SMTP access are automatically suspended without refund. Abuse reports may be sent to <strong>abuse@qwikmailer.in</strong>.
             </div>
 
             <h2 id="billing">5. Billing, Quotas & Refunds</h2>

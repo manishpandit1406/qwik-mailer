@@ -5,27 +5,27 @@ import { CookieBanner } from "../components/CookieBanner";
 export const metadata: Metadata = {
   metadataBase: new URL('https://qwikmailer.in'),
   title: {
-    default: "Qwik Mailer — AI-Native Email Delivery Platform",
+    default: "Qwik Mailer — Transactional Email API, SMTP Relay & Inbound Routing",
     template: "%s | Qwik Mailer",
   },
   description:
-    "Fast, affordable, developer-friendly email infrastructure. Perfect for startups and creators. Get intelligent deliverability and AWS-backed routing with just a 10-minute setup.",
+    "Reliable transactional email infrastructure for developers and SaaS applications. Send OTPs, password resets, billing receipts, system alerts, and process inbound emails over authenticated SMTP and REST API.",
   keywords: [
-    "email API",
-    "transactional email",
-    "SMTP",
-    "email delivery",
-    "bulk email marketing",
-    "AWS SES alternative",
+    "transactional email API",
+    "SMTP relay",
+    "inbound email parsing",
+    "OTP email delivery",
+    "SPF DKIM DMARC",
+    "email webhooks",
     "developer email API"
   ],
   authors: [{ name: "Qwik Mailer Team" }],
   creator: "Qwik Mailer",
   publisher: "Qwik Mailer",
   openGraph: {
-    title: "Qwik Mailer — AI-Native Email Delivery Platform",
+    title: "Qwik Mailer — Transactional Email API, SMTP Relay & Inbound Routing",
     description:
-      "Fast, affordable, developer-friendly email infrastructure with modern APIs and intelligent deliverability.",
+      "Developer-first transactional email delivery and inbound routing platform with enforced SPF, DKIM, DMARC, and automated bounce protection.",
     url: 'https://qwikmailer.in',
     siteName: 'Qwik Mailer',
     images: [
@@ -41,8 +41,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Qwik Mailer — AI-Native Email Delivery Platform',
-    description: 'Fast, affordable, developer-friendly email infrastructure.',
+    title: 'Qwik Mailer — Transactional Email API & SMTP Relay',
+    description: 'Reliable outbound transactional email delivery and inbound SMTP/webhook routing for modern applications.',
     images: ['/og-image.png'], // Assuming you will add an og-image later
   },
   alternates: {

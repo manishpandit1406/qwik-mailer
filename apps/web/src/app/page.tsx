@@ -152,7 +152,7 @@ function PricingCard({
     </div>
   );
 } // ─── Code Snippet ─────────────────────────────────────────────────────────────
-const codeSnippet = `// Send your first email in 30 seconds
+const codeSnippet = `// Dispatch a transactional OTP or receipt in 30 seconds
 import { QwikMailer } from "qwik-mailer";
 
 const mailer = new QwikMailer({
@@ -160,12 +160,13 @@ const mailer = new QwikMailer({
 });
 
 await mailer.send({
+  from: "no-reply@yourdomain.com",
   to: "user@example.com",
-  subject: "Welcome to the future 🚀",
-  html: "<h1>Hello {{name}}!</h1>"
+  subject: "Your login verification code: 482910",
+  html: "<p>Use code <strong>482910</strong> to verify your sign-in.</p>"
 });
 
-// 🟢 Delivered in 89ms`; // ─── Main Landing Page ────────────────────────────────────────────────────────
+// 🟢 Signed (DKIM/SPF) & delivered in 89ms`; // ─── Main Landing Page ────────────────────────────────────────────────────────
 export default function LandingPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -209,7 +210,7 @@ export default function LandingPage() {
       "price": "0",
       "priceCurrency": "USD"
     },
-    "description": "AI-Native B2B SaaS Email Delivery Platform designed for developers and startups.",
+    "description": "Strictly transactional B2B SaaS email delivery, authenticated SMTP relay, and inbound email routing platform for developers and startups.",
     "url": "https://qwikmailer.in",
     "publisher": {
       "@type": "Organization",
@@ -221,75 +222,75 @@ export default function LandingPage() {
   const features = [
     {
       icon: <Zap size={20} />,
-      title: "Lightning Fast API",
+      title: "Authenticated SMTP & REST API",
       description:
-        "Sub-200ms API response times. Send emails instantly via REST API or SMTP with full TypeScript SDKs.",
+        "Sub-200ms API response times. Dispatch OTPs, password resets, and receipts over TLS-encrypted SMTP or REST API.",
+    },
+    {
+      icon: <Mail size={20} />,
+      title: "Inbound & Outbound Routing",
+      description:
+        "Parse incoming replies, support tickets, and system mail to JSON webhooks while sending verified transactional responses.",
     },
     {
       icon: <Shield size={20} />,
-      title: "AI Anti-Abuse Engine",
+      title: "Strict Anti-Abuse Engine",
       description:
-        "Reputation scoring, disposable email detection, bounce monitoring, and automatic spam protection.",
-    },
-    {
-      icon: <BarChart3 size={20} />,
-      title: "Real-time Analytics",
-      description:
-        "Track delivery, opens, clicks, bounces, and complaints with beautiful charts and geo insights.",
+        "Zero open-relay policy, reputation scoring, disposable email detection, and automatic hard-bounce/complaint suppression.",
     },
     {
       icon: <Globe size={20} />,
-      title: "Domain Authentication",
+      title: "Enforced SPF, DKIM & DMARC",
       description:
-        "One-click SPF, DKIM, DMARC setup. Domain health scoring and auto DNS verification checker.",
+        "Mandatory DNS domain verification and automated 2048-bit DKIM signing before production traffic is permitted.",
     },
     {
-      icon: <Code2 size={20} />,
-      title: "Developer First",
+      icon: <BarChart3 size={20} />,
+      title: "Delivery Diagnostics & Logs",
       description:
-        "REST API, SMTP credentials, webhooks, templates with variables, and rich API docs. Built by devs, for devs.",
+        "Inspect SMTP responses, delivery latency, bounces, and suppression events in real time with complete header traceability.",
     },
     {
       icon: <Webhook size={20} />,
-      title: "Smart Webhooks",
+      title: "Real-Time Event Webhooks",
       description:
-        "Real-time event delivery for delivered, bounced, opened, clicked, and complained events.",
+        "Signed HMAC-SHA256 webhooks for delivered, bounced, deferred, opened, and complaint notifications.",
     },
     {
       icon: <Lock size={20} />,
-      title: "Enterprise Security",
+      title: "Enterprise Access Security",
       description:
-        "JWT auth, API key rotation, 2FA, RBAC, audit logs, and end-to-end encryption.",
+        "Scoped API keys, JWT auth, TOTP 2FA, WebAuthn passkeys, RBAC team controls, and full audit logs.",
     },
     {
       icon: <Cpu size={20} />,
-      title: "AI-Powered Deliverability",
+      title: "Sandbox & Pre-Send Checks",
       description:
-        "AI checks subject lines for spam triggers, monitors domain reputation, and suggests improvements.",
+        "Test transactional templates in isolated sandbox inboxes and scan payloads against spam triggers prior to dispatch.",
     },
   ];
   const plans = [
     {
       name: "Free",
       price: "₹0",
-      description: "Perfect for side projects and learning",
+      description: "For side projects, staging, and app testing",
       features: [
-        { text: "Emails: 100/day (≈3,000/month)", included: true },
-        { text: "Speed: 1 email/sec", included: true },
-        { text: "Analytics", included: true },
+        { text: "Transactional Emails: 100/day (≈3,000/mo)", included: true },
+        { text: "Throughput: 1 email/sec", included: true },
+        { text: "Delivery Logs & Diagnostics", included: true },
         { text: "Projects: 1", included: true },
-        { text: "Forms", included: true },
-        { text: "Contacts: 250", included: true },
-        { text: "API Access", included: true },
-        { text: "SMTP Access", included: true },
-        { text: "Testing Inbox: 100 emails/day", included: true },
+        { text: "Verified Webhook Intake Forms", included: true },
+        { text: "Verified Recipients: 250", included: true },
+        { text: "REST API Access", included: true },
+        { text: "Authenticated SMTP Relay", included: true },
+        { text: "Testing Sandbox: 100 emails/day", included: true },
         { text: "Sender Identity: 1 Shared, 1 Custom Domain", included: true },
-        { text: "Email Validation", included: true },
-        { text: "Email Templates", included: true },
+        { text: "Email Validation & Suppression", included: true },
+        { text: "Transactional Templates", included: true },
         { text: "Ticket Support", included: true },
         { text: "Team Members", included: false },
-        { text: "Webhooks", included: false },
-        { text: "Scheduling", included: false },
+        { text: "Inbound & Event Webhooks", included: false },
+        { text: "Scheduled Notifications", included: false },
       ],
       cta: "Start for Free",
     },
@@ -297,24 +298,24 @@ export default function LandingPage() {
       name: "Starter",
       price: "₹199",
       period: "month",
-      description: "For growing products and startups",
+      description: "For growing SaaS apps and production OTPs",
       features: [
-        { text: "Emails: 5,000/month", included: true },
-        { text: "Speed: 3 emails/sec", included: true },
-        { text: "Analytics", included: true },
+        { text: "Transactional Emails: 5,000/month", included: true },
+        { text: "Throughput: 3 emails/sec", included: true },
+        { text: "Delivery Logs & Diagnostics", included: true },
         { text: "Team Members: 3", included: true },
         { text: "Projects: 2", included: true },
-        { text: "Forms", included: true },
-        { text: "Contacts: 2,000", included: true },
-        { text: "API Access", included: true },
-        { text: "SMTP Access", included: true },
-        { text: "Webhooks", included: true },
-        { text: "Testing Inbox: Same as Free", included: true },
+        { text: "Verified Webhook Intake Forms", included: true },
+        { text: "Verified Recipients: 2,000", included: true },
+        { text: "REST API Access", included: true },
+        { text: "Authenticated SMTP Relay", included: true },
+        { text: "Inbound & Event Webhooks", included: true },
+        { text: "Testing Sandbox: 100 emails/day", included: true },
         { text: "Sender Identity: 1 Shared, 5 Custom Domains", included: true },
-        { text: "Email Validation", included: true },
-        { text: "Email Templates", included: true },
+        { text: "Email Validation & Suppression", included: true },
+        { text: "Transactional Templates", included: true },
         { text: "Ticket Support", included: true },
-        { text: "Scheduling", included: false },
+        { text: "Scheduled Notifications", included: false },
       ],
       cta: "Start Starter",
       highlighted: true,
@@ -323,23 +324,23 @@ export default function LandingPage() {
       name: "Pro",
       price: "₹1,599",
       period: "month",
-      description: "For scaling teams with serious volume",
+      description: "For scaling applications with high-volume alerts",
       features: [
-        { text: "Emails: 50,000/month", included: true },
-        { text: "Speed: 5 emails/sec", included: true },
-        { text: "Analytics", included: true },
+        { text: "Transactional Emails: 50,000/month", included: true },
+        { text: "Throughput: 5 emails/sec", included: true },
+        { text: "Delivery Logs & Diagnostics", included: true },
         { text: "Team Members: 5", included: true },
         { text: "Projects: 5", included: true },
-        { text: "Forms", included: true },
-        { text: "Contacts: 20,000", included: true },
-        { text: "API Access", included: true },
-        { text: "SMTP Access", included: true },
-        { text: "Webhooks", included: true },
-        { text: "Testing Inbox: Same as Free", included: true },
+        { text: "Verified Webhook Intake Forms", included: true },
+        { text: "Verified Recipients: 20,000", included: true },
+        { text: "REST API Access", included: true },
+        { text: "Authenticated SMTP Relay", included: true },
+        { text: "Inbound & Event Webhooks", included: true },
+        { text: "Testing Sandbox: 100 emails/day", included: true },
         { text: "Sender Identity: 1 Shared, 10 Custom Domains", included: true },
-        { text: "Email Validation", included: true },
-        { text: "Email Templates", included: true },
-        { text: "Scheduling", included: true },
+        { text: "Email Validation & Suppression", included: true },
+        { text: "Transactional Templates", included: true },
+        { text: "Scheduled Notifications", included: true },
         { text: "Ticket Support: Priority", included: true },
       ],
       cta: "Upgrade to Pro",
@@ -348,23 +349,23 @@ export default function LandingPage() {
       name: "Business",
       price: "₹5,599",
       period: "month",
-      description: "For enterprises sending massive volume",
+      description: "For organizations running mission-critical mail",
       features: [
-        { text: "Emails: 250,000/month", included: true },
-        { text: "Speed: 20 emails/sec", included: true },
-        { text: "Analytics", included: true },
+        { text: "Transactional Emails: 250,000/month", included: true },
+        { text: "Throughput: 20 emails/sec", included: true },
+        { text: "Delivery Logs & Diagnostics", included: true },
         { text: "Team Members: Unlimited", included: true },
         { text: "Projects: Unlimited", included: true },
-        { text: "Forms", included: true },
-        { text: "Contacts: Unlimited", included: true },
-        { text: "API Access", included: true },
-        { text: "SMTP Access", included: true },
-        { text: "Webhooks", included: true },
-        { text: "Testing Inbox: Unlimited", included: true },
+        { text: "Verified Webhook Intake Forms", included: true },
+        { text: "Verified Recipients: Unlimited", included: true },
+        { text: "REST API Access", included: true },
+        { text: "Authenticated SMTP Relay", included: true },
+        { text: "Inbound & Event Webhooks", included: true },
+        { text: "Testing Sandbox: Unlimited", included: true },
         { text: "Sender Identity: Unlimited Domains", included: true },
         { text: "Email Validation: 100k/mo", included: true },
-        { text: "Email Templates", included: true },
-        { text: "Scheduling", included: true },
+        { text: "Transactional Templates", included: true },
+        { text: "Scheduled Notifications", included: true },
         { text: "Ticket Support: Premium & SLA", included: true },
       ],
       cta: "Upgrade to Business",
@@ -373,24 +374,24 @@ export default function LandingPage() {
       name: "Custom",
       price: "Custom",
       period: "",
-      description: "For highly unique enterprise needs",
+      description: "For dedicated enterprise SMTP & inbound clusters",
       features: [
-        { text: "Emails: Unlimited/Custom", included: true },
+        { text: "Transactional Emails: Unlimited/Custom", included: true },
         { text: "Speed: Dedicated Throughput", included: true },
-        { text: "Analytics: Advanced", included: true },
+        { text: "Analytics: Full SMTP Diagnostics", included: true },
         { text: "Projects: Unlimited", included: true },
-        { text: "Forms", included: true },
-        { text: "Contacts: Unlimited", included: true },
-        { text: "API Access", included: true },
-        { text: "SMTP Access", included: true },
-        { text: "Testing Inbox: Unlimited", included: true },
-        { text: "Sender Identity: Dedicated IPs", included: true },
+        { text: "Verified Webhook Intake Forms", included: true },
+        { text: "Verified Recipients: Unlimited", included: true },
+        { text: "REST API Access", included: true },
+        { text: "Authenticated SMTP Relay", included: true },
+        { text: "Testing Sandbox: Unlimited", included: true },
+        { text: "Sender Identity: Dedicated IPs & PTR", included: true },
         { text: "Email Validation: Custom volume", included: true },
-        { text: "Email Templates", included: true },
+        { text: "Transactional Templates", included: true },
         { text: "Ticket Support: Dedicated Manager", included: true },
         { text: "Team Members: Unlimited", included: true },
-        { text: "Webhooks", included: true },
-        { text: "Scheduling", included: true },
+        { text: "Inbound & Event Webhooks", included: true },
+        { text: "Scheduled Notifications", included: true },
       ],
       cta: "Contact Sales",
     },
@@ -482,19 +483,17 @@ export default function LandingPage() {
               boxShadow: "0 2px 8px rgba(0,0,0,0.04)"
             }}
           >
-            <Zap size={12} fill="black" /> AI-Native Email Infrastructure
+            <Zap size={12} fill="black" /> Strictly Transactional Email &amp; SMTP Relay
           </div>{" "}
           <h1 className="text-5xl sm:text-6xl md:text-7xl font-black tracking-tight mb-6 animate-fade-up leading-[1.1] text-black">
-            Email that actually <br /> reaches inboxes
+            Transactional email <br /> built for reliability
           </h1>{" "}
           <p
             className="text-lg md:text-xl max-w-2xl mx-auto mb-10 animate-fade-up leading-relaxed"
             style={{ color: "var(--text-secondary)", animationDelay: "100ms" }}
           >
             {" "}
-            Email infrastructure made easy. Perfect for developers, startup founders, 
-            creators, and anyone running a hackathon. Get intelligent deliverability 
-            and AI spam protection with just a 10-minute setup.{" "}
+            Dedicated infrastructure for application-triggered outbound and inbound email — OTPs, password resets, billing receipts, system alerts, and inbound webhook parsing with mandatory SPF, DKIM, and DMARC enforcement.{" "}
           </p>{" "}
           <div
             className="flex flex-col sm:flex-row gap-4 justify-center mb-16 animate-fade-up"
@@ -592,15 +591,14 @@ export default function LandingPage() {
               Everything You Need{" "}
             </p>{" "}
             <h2 className="text-4xl font-black mb-4 text-black tracking-tight">
-              Built for modern email delivery
+              Engineered for transactional &amp; inbound email
             </h2>{" "}
             <p
               className="text-lg max-w-2xl mx-auto"
               style={{ color: "var(--text-secondary)" }}
             >
               {" "}
-              From OTP emails to marketing campaigns — one platform, one API,
-              complete control.{" "}
+              From verification OTPs and password resets to invoices, security alerts, and inbound email parsing — one transactional API and authenticated SMTP relay.{" "}
             </p>{" "}
           </div>{" "}
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 stagger-children">
@@ -753,6 +751,68 @@ export default function LandingPage() {
           </div>{" "}
         </div>{" "}
       </section>{" "}
+      {/* ─── Strict Transactional & Compliance Safeguards ───────────────── */}
+      <section className="py-16 px-6">
+        <div className="max-w-6xl mx-auto">
+          <div className="bg-white border border-gray-200 rounded-2xl p-8 md:p-10 shadow-sm">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-6 border-b border-gray-100">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-indigo-600 mb-1.5">
+                  Network Integrity &amp; Abuse Prevention
+                </p>
+                <h2 className="text-2xl sm:text-3xl font-black text-black tracking-tight">
+                  Strict Transactional-Only Relay Standards
+                </h2>
+              </div>
+              <Link
+                href="/aup"
+                className="text-xs font-semibold text-black border border-gray-200 hover:border-black px-4 py-2 rounded-lg transition-colors whitespace-nowrap self-start md:self-auto"
+              >
+                Read Anti-Spam Policy →
+              </Link>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 text-sm">
+              <div className="space-y-1.5">
+                <div className="font-bold text-black flex items-center gap-2">
+                  <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
+                  1-to-1 Transactional Scope
+                </div>
+                <p className="text-gray-500 text-xs leading-relaxed">
+                  Strictly reserved for user-triggered OTPs, password resets, billing notifications, receipts, and inbound reply routing. No cold blasts or purchased lists.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <div className="font-bold text-black flex items-center gap-2">
+                  <Lock size={16} className="text-emerald-600 shrink-0" />
+                  Authenticated SMTP Only
+                </div>
+                <p className="text-gray-500 text-xs leading-relaxed">
+                  Zero open relays. Every outbound submission requires scoped API keys or authenticated SMTP credentials over TLS encryption.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <div className="font-bold text-black flex items-center gap-2">
+                  <Globe size={16} className="text-emerald-600 shrink-0" />
+                  Verified Domains (SPF/DKIM)
+                </div>
+                <p className="text-gray-500 text-xs leading-relaxed">
+                  Custom domains require verified DNS ownership with SPF, 2048-bit DKIM, and DMARC alignment prior to live dispatch.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <div className="font-bold text-black flex items-center gap-2">
+                  <Shield size={16} className="text-emerald-600 shrink-0" />
+                  Auto-Suppression &amp; Abuse Desk
+                </div>
+                <p className="text-gray-500 text-xs leading-relaxed">
+                  Automatic suppression of hard bounces and complaints (&gt;5% bounce or &gt;0.1% complaint auto-suspends). Active desk at abuse@qwikmailer.in.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ─── Pricing ─────────────────────────────────────────────────────── */}{" "}
       <section id="pricing" className="py-24 px-6">
         {" "}
@@ -770,7 +830,7 @@ export default function LandingPage() {
               Simple, honest pricing
             </h2>{" "}
             <p style={{ color: "var(--text-secondary)" }}>
-              No hidden fees. No sending limits on paid plans*. Cancel anytime.
+              No hidden fees. Predictable monthly quotas for transactional &amp; inbound email. Cancel anytime.
             </p>{" "}
           </div>{" "}
           <div 
@@ -789,8 +849,7 @@ export default function LandingPage() {
             style={{ color: "var(--text-muted)" }}
           >
             {" "}
-            *Fair use policy applies. Enterprise plans available for 1M+
-            emails/month.{" "}
+            *Fair use and our strictly transactional Acceptable Use Policy apply. Dedicated IP/SMTP clusters available for 1M+ transactional emails/month.{" "}
           </p>{" "}
         </div>{" "}
       </section>{" "}
