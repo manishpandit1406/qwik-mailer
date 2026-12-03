@@ -37,7 +37,7 @@ import { formatIST } from "@/lib/dateUtils";
 import { useSandbox } from "@/lib/sandboxContext";
 
 type PeriodKey = "24h" | "7d" | "30d" | "90d";
-type SeriesKey = "sent" | "delivered" | "opened" | "bounced";
+type SeriesKey = "sent" | "delivered" | "opened" | "failed" | "bounced";
 type ChartType = "area" | "bar";
 type RecentFilter = "all" | "delivered" | "issues";
 
@@ -107,6 +107,7 @@ const SERIES_CONFIG: Array<{
     { key: "sent", label: "Sent", color: "#111827", gradientId: "sentGrad" },
     { key: "delivered", label: "Delivered", color: "#10b981", gradientId: "deliveredGrad" },
     { key: "opened", label: "Opened", color: "#6366f1" },
+    { key: "failed", label: "Failed", color: "#f59e0b", dashed: "3 3" },
     { key: "bounced", label: "Bounced", color: "#ef4444", dashed: "4 2" },
   ];
 
@@ -219,6 +220,7 @@ export default function DashboardPage() {
     sent: true,
     delivered: true,
     opened: false,
+    failed: true,
     bounced: true,
   });
 
@@ -428,6 +430,7 @@ export default function DashboardPage() {
           visibleSeries.sent ? Number(d.sent || 0) : 0,
           visibleSeries.delivered ? Number(d.delivered || 0) : 0,
           visibleSeries.opened ? Number(d.opened || 0) : 0,
+          visibleSeries.failed ? Number(d.failed || 0) : 0,
           visibleSeries.bounced ? Number(d.bounced || 0) : 0,
         ),
       ),
@@ -460,7 +463,9 @@ export default function DashboardPage() {
   const uniqueOpensDisplay = stats.uniqueOpened ?? Math.min(stats.opened, stats.delivered);
   const totalQuota = (me?.planLimit ?? 0) + (me?.extraEmailQuota ?? 0);
   const monthlyUsed = me?.monthlyEmailCount ?? 0;
-  const quotaPct = totalQuota > 0 ? Math.min(100, Math.round((monthlyUsed / totalQuota) * 100)) : 0;
+  const quotaPct = totalQuota > 0 ? Math.min(100, (monthlyUsed / totalQuota) * 100) : 0;
+  const quotaBarPct =
+    monthlyUsed > 0 && totalQuota > 0 ? Math.max(2, quotaPct) : 0;
 
   const activePeriodMeta = PERIOD_OPTIONS.find((p) => p.key === period) ?? PERIOD_OPTIONS[2];
 
@@ -500,7 +505,14 @@ export default function DashboardPage() {
         </div>
 
         {/* Center: Clean Wide Quota Bar & Count Only (fixed track so siblings never shift) */}
-        <div className="w-full xl:w-[360px] shrink-0">
+        <div
+          className="w-full xl:w-[360px] shrink-0"
+          title={
+            totalQuota > 0
+              ? `${monthlyUsed.toLocaleString()} of ${totalQuota.toLocaleString()} monthly emails used (${quotaPct < 0.01 && monthlyUsed > 0 ? "<0.01" : quotaPct.toFixed(1)}%)`
+              : `${monthlyUsed.toLocaleString()} emails sent this month`
+          }
+        >
           <div className="flex items-center justify-end text-xs mb-1.5">
             <span className="text-gray-700 font-semibold tabular-nums">
               {totalQuota > 0
@@ -512,7 +524,7 @@ export default function DashboardPage() {
             <div
               className={`h-full rounded-full transition-all duration-500 ${quotaPct > 90 ? "bg-rose-500" : "bg-gray-900"
                 }`}
-              style={{ width: `${totalQuota > 0 ? quotaPct : 0}%` }}
+              style={{ width: `${quotaBarPct}%` }}
             />
           </div>
         </div>
@@ -631,7 +643,7 @@ export default function DashboardPage() {
           <div className="mt-4 pt-3 border-t border-gray-100 space-y-1.5">
             <div className="flex justify-between text-[11px] text-gray-400 tabular-nums">
               <span>{stats.delivered.toLocaleString()} delivered</span>
-              <span>{issueCount} failed/bounced</span>
+              <span>{Number(stats.failed || 0).toLocaleString()} failed</span>
             </div>
             <div className="w-full h-1 bg-gray-100 rounded-full overflow-hidden flex">
               <div className="h-full bg-emerald-500" style={{ width: `${deliveredPct}%` }} />

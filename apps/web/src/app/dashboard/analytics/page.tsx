@@ -60,6 +60,14 @@ const PLATFORM_COLORS = [
 export default function AnalyticsPage() {
   const [period, setPeriod] = useState<"7d" | "30d" | "90d">("30d");
   const [summary, setSummary] = useState({
+    sent: 0,
+    delivered: 0,
+    failed: 0,
+    bounced: 0,
+    opened: 0,
+    uniqueOpened: 0,
+    clicked: 0,
+    uniqueClicked: 0,
     deliveryRate: 0,
     failRate: 0,
     openRate: 0,
@@ -154,6 +162,13 @@ export default function AnalyticsPage() {
       )
     : 0;
   const yMax = Math.max(5, Math.ceil(maxVolume * 1.2));
+  const recent7 = dailyData.slice(-7);
+  const opensMax = recent7.length
+    ? Math.max(
+        ...recent7.map((d: any) => Math.max(Number(d.opened || 0), Number(d.clicked || 0))),
+      )
+    : 0;
+  const opensYMax = Math.max(5, Math.ceil(opensMax * 1.2));
   return (
     <div className="space-y-6 ">
       {" "}
@@ -200,29 +215,34 @@ export default function AnalyticsPage() {
           {
             label: "Delivery Rate",
             value: `${summary.deliveryRate}%`,
+            sub: `${(summary.delivered || 0).toLocaleString()} / ${(summary.sent || 0).toLocaleString()} sent`,
             icon: <TrendingUp size={16} />,
           },
           {
             label: "Fail Rate",
             value: `${summary.failRate}%`,
+            sub: `${(summary.failed || 0).toLocaleString()} failed`,
             icon: <BarChart3 size={16} />,
           },
           {
             label: "Open Rate",
-            value: `${summary.openRate}%`,
+            value: `${Math.min(100, summary.openRate || 0)}%`,
+            sub: `${(summary.uniqueOpened || 0).toLocaleString()} unique · ${(summary.opened || 0).toLocaleString()} opens`,
             icon: <BarChart3 size={16} />,
           },
           {
             label: "Click Rate",
-            value: `${summary.clickRate}%`,
+            value: `${Math.min(100, summary.clickRate || 0)}%`,
+            sub: `${(summary.clicked || 0).toLocaleString()} total clicks`,
             icon: <Globe size={16} />,
           },
           {
             label: "Bounce Rate",
             value: `${summary.bounceRate}%`,
+            sub: `${(summary.bounced || 0).toLocaleString()} bounced`,
             icon: <Clock size={16} />,
           },
-        ].map(({ label, value, icon }) => (
+        ].map(({ label, value, sub, icon }) => (
           <div key={label} className="stat-card animate-fade-up">
             {" "}
             <div className="w-9 h-9 rounded-xl flex items-center justify-center mb-4 bg-gray-50 border border-gray-200 text-gray-700">
@@ -230,6 +250,7 @@ export default function AnalyticsPage() {
             </div>{" "}
             <div className="metric-number">{value}</div>{" "}
             <div className="metric-label">{label}</div>{" "}
+            <div className="text-xs mt-1 text-gray-400">{sub}</div>{" "}
           </div>
         ))}{" "}
       </div>{" "}
@@ -342,7 +363,7 @@ export default function AnalyticsPage() {
                 tick={{ fontSize: 11, fill: "#64748b" }}
                 axisLine={false}
                 tickLine={false}
-                domain={[0, yMax]}
+                domain={[0, opensYMax]}
               />{" "}
               <Tooltip content={<CustomTooltip />} />{" "}
               <Legend wrapperStyle={{ fontSize: 12, color: "#64748b" }} />{" "}
