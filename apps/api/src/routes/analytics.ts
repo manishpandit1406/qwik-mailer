@@ -30,7 +30,9 @@ export async function analyticsRoutes(app: FastifyInstance) {
           bounced: sql<number>`count(*) filter (where status = 'bounced')`,
           complained: sql<number>`count(*) filter (where status = 'complained')`,
           totalOpens: sql<number>`coalesce(sum(open_count), 0)`,
+          uniqueOpens: sql<number>`count(*) filter (where open_count > 0)`,
           totalClicks: sql<number>`coalesce(sum(click_count), 0)`,
+          uniqueClicks: sql<number>`count(*) filter (where click_count > 0)`,
         })
         .from(emails)
         .where(condition);
@@ -44,21 +46,23 @@ export async function analyticsRoutes(app: FastifyInstance) {
     const failed = Number(stats.failed);
     const bounced = Number(stats.bounced);
     const opens = Number(stats.totalOpens);
+    const uniqueOpens = Number(stats.uniqueOpens);
     const clicks = Number(stats.totalClicks);
+    const uniqueClicks = Number(stats.uniqueClicks);
 
     const prevSent = Number(prevStats.sent);
     const prevDelivered = Number(prevStats.delivered);
     const prevBounced = Number(prevStats.bounced);
-    const prevOpens = Number(prevStats.totalOpens);
+    const prevUniqueOpens = Number(prevStats.uniqueOpens);
 
     const deliveryRate = sent > 0 ? Math.round((delivered / sent) * 1000) / 10 : 0;
     const failRate = sent > 0 ? Math.round((failed / sent) * 1000) / 10 : 0;
-    const openRate = delivered > 0 ? Math.round((opens / delivered) * 1000) / 10 : 0;
-    const clickRate = delivered > 0 ? Math.round((clicks / delivered) * 1000) / 10 : 0;
+    const openRate = delivered > 0 ? Math.min(100, Math.round((uniqueOpens / delivered) * 1000) / 10) : 0;
+    const clickRate = delivered > 0 ? Math.min(100, Math.round((uniqueClicks / delivered) * 1000) / 10) : 0;
     const bounceRate = sent > 0 ? Math.round((bounced / sent) * 1000) / 10 : 0;
 
     const prevDeliveryRate = prevSent > 0 ? Math.round((prevDelivered / prevSent) * 1000) / 10 : 0;
-    const prevOpenRate = prevDelivered > 0 ? Math.round((prevOpens / prevDelivered) * 1000) / 10 : 0;
+    const prevOpenRate = prevDelivered > 0 ? Math.min(100, Math.round((prevUniqueOpens / prevDelivered) * 1000) / 10) : 0;
     const prevBounceRate = prevSent > 0 ? Math.round((prevBounced / prevSent) * 1000) / 10 : 0;
 
     const calcTrend = (current: number, previous: number) => {
@@ -81,7 +85,9 @@ export async function analyticsRoutes(app: FastifyInstance) {
         bounced,
         complained: Number(stats.complained),
         opened: opens,
+        uniqueOpened: uniqueOpens,
         clicked: clicks,
+        uniqueClicked: uniqueClicks,
         deliveryRate,
         failRate,
         openRate,

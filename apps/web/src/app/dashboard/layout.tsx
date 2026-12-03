@@ -342,14 +342,17 @@ export default function DashboardLayout({
             setActiveTeamId(savedTeam);
             const team = allTeams.find((t: any) => t.id === savedTeam);
             localStorage.setItem("mf_active_team_role", team.role);
+            window.dispatchEvent(new Event("team-role-updated"));
           } else if (allTeams.length > 0) {
             setActiveTeamId(allTeams[0].id);
             localStorage.setItem("mf_active_team", allTeams[0].id);
             localStorage.setItem("mf_active_team_role", allTeams[0].role);
+            window.dispatchEvent(new Event("team-role-updated"));
           } else {
             setActiveTeamId("");
             localStorage.removeItem("mf_active_team");
             localStorage.removeItem("mf_active_team_role");
+            window.dispatchEvent(new Event("team-role-updated"));
             router.push("/projects");
           }
         }

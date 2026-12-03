@@ -1,21 +1,24 @@
 import { useState, useEffect } from "react";
 
+export type TeamRole = "owner" | "admin" | "member" | "viewer";
+
 export function useRole() {
-  const [role, setRole] = useState<"owner" | "admin" | "member" | "viewer" | null>(() => {
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("mf_active_team_role") as any;
-      return stored || "owner";
-    }
-    return null;
-  });
+  // Always start as null so SSR and initial client hydration match identically.
+  const [role, setRole] = useState<TeamRole | null>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const storedRole = localStorage.getItem("mf_active_team_role") as any;
-      if (storedRole) {
-        setRole(storedRole);
-      }
-    }
+    const readRole = () => {
+      const storedRole = localStorage.getItem("mf_active_team_role") as TeamRole | null;
+      setRole(storedRole || "owner");
+    };
+
+    readRole();
+    window.addEventListener("storage", readRole);
+    window.addEventListener("team-role-updated", readRole);
+    return () => {
+      window.removeEventListener("storage", readRole);
+      window.removeEventListener("team-role-updated", readRole);
+    };
   }, []);
 
   return {
