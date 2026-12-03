@@ -223,6 +223,17 @@ export function middleware(request: NextRequest) {
       url.pathname = "/septet-labs";
       return NextResponse.rewrite(url);
     }
+
+    if (
+      pathname === "/philosophy" ||
+      pathname === "/ventures" ||
+      pathname === "/research" ||
+      pathname === "/contact"
+    ) {
+      const url = request.nextUrl.clone();
+      url.pathname = `/septet-labs${pathname}`;
+      return NextResponse.rewrite(url);
+    }
   }
 
   return NextResponse.next();

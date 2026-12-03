@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { SeptetShell } from "@/components/septet/SeptetShell";
 
 export const metadata: Metadata = {
   title: {
-    absolute: "Septet Labs — Cloud Developer Infrastructure & Applied AI Studio",
+    default: "Septet Labs — Architecting the Unseen",
+    template: "%s — Septet Labs",
   },
   description:
-    "Septet Labs is a technology startup building production cloud developer infrastructure (Qwik Mailer, QwikForms), transactional messaging APIs, and applied AI systems on AWS.",
+    "Septet Labs is a deep-tech research and zero-to-one venture lab building autonomous systems, applied AI solutions, and developer-first startups.",
   icons: {
     icon: [
       { url: "/septet-logo.png", sizes: "32x32", type: "image/png" },
@@ -17,18 +20,18 @@ export const metadata: Metadata = {
   },
   keywords: [
     "Septet Labs",
+    "Deep Tech",
+    "AI Research",
+    "Autonomous Systems",
+    "Zero-to-One Startups",
+    "Venture Lab",
     "Qwik Mailer",
     "QwikForms",
-    "Cloud Infrastructure",
-    "Transactional Email API",
-    "Applied AI",
-    "Developer Tools",
-    "SaaS Startup",
   ],
   openGraph: {
-    title: "Septet Labs — Cloud Developer Infrastructure & Applied AI Studio",
+    title: "Septet Labs — Architecting the Unseen",
     description:
-      "Building production cloud developer infrastructure, transactional messaging platforms, and applied AI systems.",
+      "A deep-tech research and zero-to-one venture lab building autonomous systems, applied AI solutions, and software startups.",
     url: "https://septetlabs.in",
     siteName: "Septet Labs",
     images: ["/septet-logo.png"],
@@ -36,17 +39,27 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Septet Labs — Cloud Developer Infrastructure & Applied AI Studio",
+    title: "Septet Labs — Architecting the Unseen",
     description:
-      "Building production cloud developer infrastructure, transactional messaging platforms, and applied AI systems.",
+      "A deep-tech research and zero-to-one venture lab building autonomous systems, applied AI solutions, and software startups.",
     images: ["/septet-logo.png"],
   },
 };
 
-export default function SeptetLabsLayout({
+export default async function SeptetLabsLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <>{children}</>;
+  const hdrs = await headers();
+  const host = (hdrs.get("x-forwarded-host") || hdrs.get("host") || "").split(":")[0].toLowerCase();
+  const isSeptetHost =
+    host === "septetlabs.in" ||
+    host === "www.septetlabs.in" ||
+    host === "septet.qwikmailer.in" ||
+    host.startsWith("septet.localhost");
+
+  const basePath = isSeptetHost ? "" : "/septet-labs";
+
+  return <SeptetShell basePath={basePath}>{children}</SeptetShell>;
 }
