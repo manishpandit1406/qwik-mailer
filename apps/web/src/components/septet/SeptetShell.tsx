@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, ArrowUpRight, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 
 const SeptetBaseContext = createContext<string>("");
 
@@ -18,7 +18,6 @@ export function useSeptetHref() {
 }
 
 const NAV_ITEMS = [
-  { label: "Home", path: "/" },
   { label: "Philosophy", path: "/philosophy" },
   { label: "Ventures", path: "/ventures" },
   { label: "Research", path: "/research" },
@@ -60,49 +59,35 @@ export function SeptetShell({
   return (
     <SeptetBaseContext.Provider value={basePath}>
       <div
-        className="min-h-screen flex flex-col overflow-x-hidden bg-white text-[#0A0A0A] antialiased selection:bg-[#0A0A0A] selection:text-white relative"
+        className="min-h-screen flex flex-col bg-[#FCFCFA] text-[#111111] antialiased selection:bg-[#111111] selection:text-white"
         style={{ fontFamily: "'Inter', system-ui, -apple-system, sans-serif" }}
       >
-        {/* Subtle Dot Grid Background */}
-        <div
-          className="fixed inset-0 z-0 opacity-[0.03] pointer-events-none"
-          style={{
-            backgroundImage: "radial-gradient(#000 1px, transparent 1px)",
-            backgroundSize: "24px 24px",
-          }}
-        />
-
-        {/* ─── Top Navigation Bar ─────────────────────────────────────────── */}
-        <header className="sticky top-0 z-50 border-b border-[#EAEAEA] bg-white/90 backdrop-blur-md">
-          <div className="max-w-6xl mx-auto px-5 sm:px-6 h-16 flex items-center justify-between relative">
-            <Link href={buildHref("/")} className="flex items-center gap-2.5 group">
-              <div className="w-8 h-8 rounded-md flex items-center justify-center bg-white border border-[#EAEAEA] overflow-hidden shadow-2xs group-hover:scale-105 transition-transform">
-                <img
-                  src="/septet-logo.png"
-                  alt="Septet Labs"
-                  className="w-full h-full object-contain p-0.5"
-                />
-              </div>
-              <span className="font-extrabold text-base tracking-tight text-black">
-                Septet <span className="text-[#2563EB]">Labs</span>
-              </span>
+        {/* Minimal Editorial Header */}
+        <header className="sticky top-0 z-50 bg-[#FCFCFA]/90 backdrop-blur-md border-b border-[#E7E5E4]">
+          <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
+            <Link
+              href={buildHref("/")}
+              className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-[#111111]"
+            >
+              <img
+                src="/septet-logo.png"
+                alt="Septet Labs"
+                className="w-6 h-6 object-contain"
+              />
+              <span>Septet Labs</span>
             </Link>
 
-            {/* Centered Multi-Page Nav */}
-            <nav className="hidden md:flex items-center gap-7 absolute left-1/2 -translate-x-1/2">
+            <nav className="hidden sm:flex items-center gap-7 text-[14px]">
               {NAV_ITEMS.map((item) => {
-                const isActive =
-                  item.path === "/"
-                    ? normalizedPath === "/"
-                    : normalizedPath.startsWith(item.path);
+                const isActive = normalizedPath.startsWith(item.path);
                 return (
                   <Link
                     key={item.path}
                     href={buildHref(item.path)}
-                    className={`text-sm font-medium transition-colors py-1 border-b-2 ${
+                    className={`transition-colors ${
                       isActive
-                        ? "text-black border-black"
-                        : "text-gray-500 border-transparent hover:text-black"
+                        ? "text-[#111111] font-medium underline underline-offset-8 decoration-[#111111]"
+                        : "text-[#666666] hover:text-[#111111]"
                     }`}
                   >
                     {item.label}
@@ -111,103 +96,83 @@ export function SeptetShell({
               })}
             </nav>
 
-            {/* Right CTA */}
-            <div className="flex items-center gap-2.5">
-              <Link
-                href={buildHref("/ventures")}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold bg-black text-white hover:bg-neutral-800 transition-colors shadow-2xs"
-              >
-                <span>Our Ventures</span>
-                <ArrowRight size={13} />
-              </Link>
-
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen((v) => !v)}
-                className="md:hidden p-2 rounded-lg border border-[#EAEAEA] bg-white text-gray-700 hover:text-black"
-                aria-label="Toggle navigation menu"
-              >
-                {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="sm:hidden p-1.5 text-[#444444] hover:text-[#111111]"
+              aria-label="Toggle menu"
+            >
+              {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+            </button>
           </div>
 
           {mobileMenuOpen && (
-            <div className="md:hidden border-t border-[#EAEAEA] bg-white px-5 py-4 space-y-1.5 shadow-lg">
-              {NAV_ITEMS.map((item) => {
-                const isActive =
-                  item.path === "/"
-                    ? normalizedPath === "/"
-                    : normalizedPath.startsWith(item.path);
-                return (
-                  <Link
-                    key={item.path}
-                    href={buildHref(item.path)}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`block px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                      isActive
-                        ? "bg-gray-100 text-black font-semibold"
-                        : "text-gray-600 hover:text-black hover:bg-gray-50"
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
+            <div className="sm:hidden border-t border-[#E7E5E4] bg-[#FCFCFA] px-6 py-4 space-y-2">
+              <Link
+                href={buildHref("/")}
+                onClick={() => setMobileMenuOpen(false)}
+                className={`block py-1.5 text-sm ${
+                  normalizedPath === "/" ? "font-medium text-[#111111]" : "text-[#666666]"
+                }`}
+              >
+                Home
+              </Link>
+              {NAV_ITEMS.map((item) => (
+                <Link
+                  key={item.path}
+                  href={buildHref(item.path)}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`block py-1.5 text-sm ${
+                    normalizedPath.startsWith(item.path)
+                      ? "font-medium text-[#111111]"
+                      : "text-[#666666]"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              ))}
             </div>
           )}
         </header>
 
-        {/* ─── Page Content ───────────────────────────────────────────────── */}
-        <main className="flex-1 relative z-10">{children}</main>
+        {/* Page Content */}
+        <main className="flex-1">{children}</main>
 
-        {/* ─── Shared Footer ──────────────────────────────────────────────── */}
-        <footer className="relative z-10 border-t border-[#EAEAEA] bg-[#FAFAFA]/70 py-10 px-5 sm:px-6">
-          <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-5 text-center md:text-left">
-            <div className="flex items-center gap-3">
-              <div className="w-7 h-7 rounded-md flex items-center justify-center bg-white border border-[#EAEAEA] shrink-0">
-                <img
-                  src="/septet-logo.png"
-                  alt="Septet Labs"
-                  className="w-5 h-5 object-contain"
-                />
-              </div>
-              <div className="text-left">
-                <span className="font-extrabold text-sm tracking-tight text-black">
-                  Septet <span className="text-[#2563EB]">Labs</span>
-                </span>
-                <p className="text-xs text-[#666666]">
-                  Architecting the unseen. Quiet progress, loud results.
-                </p>
-              </div>
+        {/* Quiet Editorial Footer */}
+        <footer className="border-t border-[#E7E5E4] py-10 px-6">
+          <div className="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[13px] text-[#666666]">
+            <div>
+              <span className="font-medium text-[#111111]">Septet Labs</span>
+              <span className="mx-2 text-[#D4D4D4]">/</span>
+              <span>Quiet progress, loud results.</span>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-gray-500">
-              <Link href={buildHref("/philosophy")} className="hover:text-black transition-colors">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <Link href={buildHref("/philosophy")} className="hover:text-[#111111] transition-colors">
                 Philosophy
               </Link>
-              <Link href={buildHref("/ventures")} className="hover:text-black transition-colors">
+              <Link href={buildHref("/ventures")} className="hover:text-[#111111] transition-colors">
                 Ventures
               </Link>
-              <Link href={buildHref("/research")} className="hover:text-black transition-colors">
+              <Link href={buildHref("/research")} className="hover:text-[#111111] transition-colors">
                 Research
               </Link>
-              <Link href={buildHref("/contact")} className="hover:text-black transition-colors">
+              <Link href={buildHref("/contact")} className="hover:text-[#111111] transition-colors">
                 Contact
               </Link>
               <a
                 href={CAREERS_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-black transition-colors inline-flex items-center gap-0.5"
+                className="hover:text-[#111111] transition-colors"
               >
-                Careers <ArrowUpRight size={11} />
+                Careers ↗
               </a>
               <a
                 href="https://www.qwikmailer.in/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-black transition-colors"
+                className="hover:text-[#111111] transition-colors"
               >
                 Privacy
               </a>
@@ -215,14 +180,10 @@ export function SeptetShell({
                 href="https://www.qwikmailer.in/terms"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-black transition-colors"
+                className="hover:text-[#111111] transition-colors"
               >
                 Terms
               </a>
-            </div>
-
-            <div className="text-xs text-[#999999] font-mono">
-              © 2026 Septet Labs. All rights reserved.
             </div>
           </div>
         </footer>
