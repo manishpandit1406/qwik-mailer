@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: {
-    absolute: "Septet Labs — Architecting the Unseen",
+    absolute: "Septet Labs — Cloud Developer Infrastructure & Applied AI Studio",
   },
   description:
-    "An elite 7-member deep-tech squad building autonomous systems, AI-driven solutions, and zero-to-one startups through relentless execution.",
+    "Septet Labs is a technology startup building production cloud developer infrastructure (Qwik Mailer, QwikForms), transactional messaging APIs, and applied AI systems on AWS.",
   icons: {
     icon: [
       { url: "/septet-logo.png", sizes: "32x32", type: "image/png" },
@@ -17,25 +17,28 @@ export const metadata: Metadata = {
   },
   keywords: [
     "Septet Labs",
-    "Deep Tech",
-    "AI Research",
-    "Autonomous Systems",
-    "Zero-to-One",
-    "AI Startup Lab",
-    "High Performance Compute",
+    "Qwik Mailer",
+    "QwikForms",
+    "Cloud Infrastructure",
+    "Transactional Email API",
+    "Applied AI",
+    "Developer Tools",
+    "SaaS Startup",
   ],
   openGraph: {
-    title: "Septet Labs — Architecting the Unseen",
+    title: "Septet Labs — Cloud Developer Infrastructure & Applied AI Studio",
     description:
-      "An elite 7-member deep-tech squad building autonomous systems, AI-driven solutions, and zero-to-one startups through relentless execution.",
+      "Building production cloud developer infrastructure, transactional messaging platforms, and applied AI systems.",
+    url: "https://septetlabs.in",
+    siteName: "Septet Labs",
     images: ["/septet-logo.png"],
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Septet Labs — Architecting the Unseen",
+    title: "Septet Labs — Cloud Developer Infrastructure & Applied AI Studio",
     description:
-      "An elite 7-member deep-tech squad building autonomous systems, AI-driven solutions, and zero-to-one startups.",
+      "Building production cloud developer infrastructure, transactional messaging platforms, and applied AI systems.",
     images: ["/septet-logo.png"],
   },
 };
