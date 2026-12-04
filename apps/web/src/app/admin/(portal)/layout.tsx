@@ -19,6 +19,7 @@ import {
   Mail,
   Activity,
   Award,
+  BadgeCheck,
 } from "lucide-react";
 
 interface NavItem {
@@ -52,6 +53,11 @@ const navItems: NavItem[] = [
     label: "Offer Letters",
     href: "/admin/offer-letters",
     icon: <Award size={16} />,
+  },
+  {
+    label: "Certificates",
+    href: "/admin/certificates",
+    icon: <BadgeCheck size={16} />,
   },
   {
     label: "Email Logs",
