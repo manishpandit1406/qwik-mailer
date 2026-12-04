@@ -376,18 +376,10 @@ export async function generateOfferLetterPdf(offer: OfferLetterRecord): Promise<
   page.drawImage(qrImg, { x: qrX, y: qrY, width: qrSize, height: qrSize });
 
   const qrCenter = qrX + qrSize / 2;
-  const scanTxt = "SCAN TO VERIFY";
-  page.drawText(scanTxt, {
-    x: qrCenter - fontRegular.widthOfTextAtSize(scanTxt, 6.2) / 2,
-    y: qrY - 8,
-    size: 6.2,
-    font: fontRegular,
-    color: slate500,
-  });
   const authTxt = "AUTHORISED SIGNATORY";
   page.drawText(authTxt, {
     x: qrCenter - fontBold.widthOfTextAtSize(authTxt, 7.6) / 2,
-    y: qrY - 19,
+    y: qrY - 12,
     size: 7.6,
     font: fontBold,
     color: navy,
@@ -395,7 +387,7 @@ export async function generateOfferLetterPdf(offer: OfferLetterRecord): Promise<
   const orgTxt = "Septet Labs";
   page.drawText(orgTxt, {
     x: qrCenter - fontBold.widthOfTextAtSize(orgTxt, 8.3) / 2,
-    y: qrY - 29,
+    y: qrY - 22,
     size: 8.3,
     font: fontBold,
     color: slate900,

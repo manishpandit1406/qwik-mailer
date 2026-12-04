@@ -1,18 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   CheckCircle2,
   XCircle,
   AlertTriangle,
   ShieldCheck,
-  ArrowLeft,
   Clock,
   Loader2,
 } from "lucide-react";
-import { useSeptetHref } from "@/components/septet/SeptetShell";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://api.qwikmailer.in";
 
@@ -37,7 +34,6 @@ interface VerifyRecord {
 
 export default function SeptetVerifyDetailPage() {
   const params = useParams<{ code: string }>();
-  const buildHref = useSeptetHref();
   const code = Array.isArray(params?.code) ? params.code[0] : params?.code || "";
 
   const [loading, setLoading] = useState(true);
@@ -77,14 +73,6 @@ export default function SeptetVerifyDetailPage() {
 
   return (
     <div className="max-w-2xl mx-auto px-6 py-16 sm:py-24">
-      <Link
-        href={buildHref("/verify")}
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#666666] hover:text-[#111111] mb-8 transition-colors"
-      >
-        <ArrowLeft size={14} />
-        <span>Check another reference</span>
-      </Link>
-
       {loading ? (
         <div className="bg-white border border-[#E7E5E4] rounded-xl p-12 text-center">
           <Loader2 size={24} className="animate-spin mx-auto text-[#111111] mb-3" />
@@ -202,15 +190,9 @@ export default function SeptetVerifyDetailPage() {
         <div className="bg-white border border-red-200 rounded-xl p-8 text-center">
           <XCircle size={28} className="text-red-500 mx-auto mb-3" />
           <h2 className="text-lg font-semibold text-[#111111] mb-1">Record Not Found</h2>
-          <p className="text-sm text-[#666666] max-w-md mx-auto mb-5">
-            {errorMsg || `No offer letter matching "${code}" exists in Septet Labs' verification registry.`}
+          <p className="text-sm text-[#666666] max-w-md mx-auto">
+            {errorMsg || "This verification link is invalid or no matching offer letter exists."}
           </p>
-          <Link
-            href={buildHref("/verify")}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#111111] text-white text-xs font-medium hover:bg-[#2a2a2a]"
-          >
-            Try another reference code
-          </Link>
         </div>
       )}
     </div>
