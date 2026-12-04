@@ -41,6 +41,8 @@ import { uploadRoutes } from "./routes/uploads.js";
 import { broadcastRoutes } from "./routes/broadcasts.js";
 import { mcpRoutes } from "./routes/mcp.js";
 import { oauthRoutes } from "./routes/oauth.js";
+import { offerLetterPublicRoutes, adminOfferLetterRoutes } from "./routes/offer-letters.js";
+import { ensureOfferLettersTableAndSeed } from "./services/offer-letter.service.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { db } from "@qwikmailer/db";
 import { sql } from "drizzle-orm";
@@ -145,6 +147,9 @@ export async function buildApp() {
       CREATE INDEX IF NOT EXISTS oauth_tokens_refresh_token_idx ON oauth_tokens (refresh_token);
     `);
     console.log("✅ OAuth DB migration complete");
+
+    await ensureOfferLettersTableAndSeed();
+    console.log("✅ Offer letters table & seed ready");
   } catch (err) {
     console.error("⚠️ Sandbox migration error (non-fatal):", err);
   }
@@ -287,6 +292,8 @@ export async function buildApp() {
   await app.register(analyticsRoutes, { prefix: "/v1/analytics" });
   await app.register(webhookRoutes, { prefix: "/v1/webhooks" });
   await app.register(adminRoutes, { prefix: "/v1/admin" });
+  await app.register(adminOfferLetterRoutes, { prefix: "/v1/admin/offer-letters" });
+  await app.register(offerLetterPublicRoutes, { prefix: "/v1/offer-letters" });
   await app.register(trackRoutes, { prefix: "/v1/track" });
   await app.register(suppressionRoutes, { prefix: "/v1/suppression-list" });
   await app.register(certificateRoutes, { prefix: "/v1/certificates" });

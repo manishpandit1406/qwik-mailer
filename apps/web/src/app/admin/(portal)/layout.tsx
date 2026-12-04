@@ -18,6 +18,7 @@ import {
   FileText,
   Mail,
   Activity,
+  Award,
 } from "lucide-react";
 
 interface NavItem {
@@ -46,6 +47,11 @@ const navItems: NavItem[] = [
     label: "Forms",
     href: "/admin/forms",
     icon: <FileText size={16} />,
+  },
+  {
+    label: "Offer Letters",
+    href: "/admin/offer-letters",
+    icon: <Award size={16} />,
   },
   {
     label: "Email Logs",

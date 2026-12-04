@@ -228,7 +228,9 @@ export function middleware(request: NextRequest) {
       pathname === "/philosophy" ||
       pathname === "/ventures" ||
       pathname === "/research" ||
-      pathname === "/contact"
+      pathname === "/contact" ||
+      pathname === "/verify" ||
+      pathname.startsWith("/verify/")
     ) {
       const url = request.nextUrl.clone();
       url.pathname = `/septet-labs${pathname}`;
