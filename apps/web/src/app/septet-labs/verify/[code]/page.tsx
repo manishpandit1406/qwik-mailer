@@ -77,7 +77,7 @@ export default function SeptetVerifyDetailPage() {
 
   if (loading) {
     return (
-      <div className="max-w-xl mx-auto px-5 sm:px-6 py-20 sm:py-28">
+      <div className="w-full max-w-xl mx-auto px-5 sm:px-6 py-20 sm:py-28">
         <div className="space-y-4 animate-pulse">
           <div className="h-3 w-36 bg-[#ECEAE6] rounded" />
           <div className="h-8 w-56 bg-[#ECEAE6] rounded" />
@@ -94,7 +94,7 @@ export default function SeptetVerifyDetailPage() {
 
   if (!record) {
     return (
-      <div className="max-w-xl mx-auto px-5 sm:px-6 py-20 sm:py-28">
+      <div className="w-full max-w-xl mx-auto px-5 sm:px-6 py-20 sm:py-28">
         <div className="flex items-center gap-2 text-[13px] font-medium text-[#DC2626] mb-3">
           <span className="inline-block w-2 h-2 rounded-full bg-[#DC2626]" />
           <span>Unverified Document</span>
@@ -138,7 +138,7 @@ export default function SeptetVerifyDetailPage() {
   ];
 
   return (
-    <div className="max-w-xl mx-auto px-5 sm:px-6 py-12 sm:py-20">
+    <div className="w-full max-w-xl mx-auto px-5 sm:px-6 py-10 sm:py-20">
       {/* Status kicker */}
       <div className="flex items-center gap-2 text-[13px] font-medium text-[#555555] mb-3">
         <span className={`inline-block w-2 h-2 rounded-full ${dotColor}`} />
@@ -162,7 +162,7 @@ export default function SeptetVerifyDetailPage() {
           >
             <dt className="text-[13px] text-[#737373] shrink-0">{row.label}</dt>
             <dd
-              className={`text-[14px] text-[#111111] sm:text-right break-words ${
+              className={`min-w-0 text-[14px] text-[#111111] sm:text-right break-words ${
                 row.mono ? "font-mono tracking-tight" : "font-medium"
               }`}
             >

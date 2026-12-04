@@ -157,7 +157,7 @@ export function SeptetShell({
         </header>
 
         {/* Page Content */}
-        <main className="flex-1">{children}</main>
+        <main className="flex-1 w-full min-w-0">{children}</main>
 
         {/* Quiet Editorial Footer */}
         <footer className="border-t border-[#E7E5E4] py-10 px-6">
