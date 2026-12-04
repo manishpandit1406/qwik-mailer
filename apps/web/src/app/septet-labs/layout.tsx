@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     template: "%s — Septet Labs",
   },
   description:
-    "Septet Labs is a deep-tech research and zero-to-one venture lab building autonomous systems, applied AI solutions, and developer-first startups.",
+    "An elite 7-member deep-tech squad building autonomous systems, AI-driven solutions, and zero-to-one startups through relentless execution.",
   icons: {
     icon: [
       { url: "/septet-logo.png", sizes: "32x32", type: "image/png" },
@@ -23,17 +23,14 @@ export const metadata: Metadata = {
     "Deep Tech",
     "AI Research",
     "Autonomous Systems",
-    "Zero-to-One Startups",
-    "Venture Lab",
-    "Qwik Mailer",
-    "QwikForms",
+    "Zero-to-One",
+    "AI Startup Lab",
+    "High Performance Compute",
   ],
   openGraph: {
     title: "Septet Labs — Architecting the Unseen",
     description:
-      "A deep-tech research and zero-to-one venture lab building autonomous systems, applied AI solutions, and software startups.",
-    url: "https://septetlabs.in",
-    siteName: "Septet Labs",
+      "An elite 7-member deep-tech squad building autonomous systems, AI-driven solutions, and zero-to-one startups through relentless execution.",
     images: ["/septet-logo.png"],
     type: "website",
   },
@@ -41,7 +38,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Septet Labs — Architecting the Unseen",
     description:
-      "A deep-tech research and zero-to-one venture lab building autonomous systems, applied AI solutions, and software startups.",
+      "An elite 7-member deep-tech squad building autonomous systems, AI-driven solutions, and zero-to-one startups.",
     images: ["/septet-logo.png"],
   },
 };

@@ -2,56 +2,32 @@
 
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { useSeptetHref } from "@/components/septet/SeptetShell";
+import { SEPTET_APPLY_URL, useSeptetHref } from "@/components/septet/SeptetShell";
 
-const VENTURES = [
+const VENTURE_TRACKS = [
   {
     num: "01",
-    status: "Live",
-    statusColor: "text-emerald-700",
-    name: "Qwik Mailer",
-    category: "Transactional Messaging",
+    tag: "Autonomous Systems",
+    title: "Agentic Runtimes & Tooling",
     description:
-      "A developer-first transactional email platform built for OTPs, password resets, security alerts, billing receipts, and inbound email routing.",
-    points: [
-      "REST API and authenticated SMTP relay",
-      "Automated domain verification (SPF, DKIM, DMARC)",
-      "Real-time delivery logs, webhooks, and bounce suppression",
-    ],
-    href: "https://www.qwikmailer.in",
-    domain: "qwikmailer.in",
+      "Turning low-level cognitive execution engines into fault-tolerant software platforms with deterministic bounds.",
+    focus: "Low-latency scheduling, memory safety, and verifiable pipelines",
   },
   {
     num: "02",
-    status: "Live",
-    statusColor: "text-emerald-700",
-    name: "QwikForms",
-    category: "Forms & Workflows",
+    tag: "Applied Intelligence",
+    title: "Edge & Compact AI Products",
     description:
-      "Hosted form builder and custom-domain intake portal platform with conditional schemas, structured exports, and automated email triggers.",
-    points: [
-      "Branded custom-domain application & intake portals",
-      "Multi-step conditional fields and CSV/XLSX exports",
-      "Instant email notifications and webhook pipelines",
-    ],
-    href: "https://forms.qwikmailer.in",
-    domain: "forms.qwikmailer.in",
+      "Deploying distilled, quantized neural architectures where privacy, response speed, and hardware efficiency matter most.",
+    focus: "Quantized inference, multi-modal perception, and model compression",
   },
   {
     num: "03",
-    status: "In development",
-    statusColor: "text-[#2563EB]",
-    name: "Applied AI Tooling",
-    category: "Workflow Intelligence",
+    tag: "Zero-to-One Incubation",
+    title: "Standalone Deep-Tech Startups",
     description:
-      "Intelligent software helpers built directly into our products—assisting with structured drafting, inbox summaries, and automated quality checks.",
-    points: [
-      "Multi-step workflow automation",
-      "Structured data extraction and summarization",
-      "Reliability and abuse-prevention heuristics",
-    ],
-    href: null,
-    domain: null,
+      "Spun out directly from working lab prototypes—skipping bloated planning cycles in favor of real benchmarks and shipped code.",
+    focus: "Whitepaper to functional production artifact",
   },
 ];
 
@@ -62,84 +38,81 @@ export default function SeptetVenturesPage() {
     <div className="px-6 py-16 sm:py-24">
       <div className="max-w-5xl mx-auto">
         <div className="max-w-2xl pb-14 border-b border-[#E7E5E4]">
-          <p className="text-[13px] font-medium text-[#2563EB] mb-3">Ventures</p>
+          <p className="text-[13px] font-medium text-[#2563EB] mb-3">
+            Zero-to-One Venture Engine
+          </p>
           <h1 className="text-4xl sm:text-5xl font-semibold tracking-[-0.03em] text-[#111111] mb-5 leading-[1.08]">
-            Products built at the lab.
+            From hypothesis to production software.
           </h1>
           <p className="text-base text-[#555555] leading-relaxed">
-            Every venture starts as a clear engineering problem we needed to solve cleanly—and grows into standalone software used by teams and developers.
+            Septet Labs incubates focused deep-tech ventures born from our core research in autonomous systems and compact AI.
           </p>
         </div>
 
         <div className="divide-y divide-[#E7E5E4] border-b border-[#E7E5E4]">
-          {VENTURES.map((v) => (
+          {VENTURE_TRACKS.map((track) => (
             <section
-              key={v.num}
+              key={track.num}
               className="py-12 grid md:grid-cols-12 gap-8 items-start"
             >
-              {/* Left metadata */}
-              <div className="md:col-span-4 space-y-1.5">
-                <div className="flex items-center gap-2 text-xs font-mono">
-                  <span className="text-[#888888]">{v.num}</span>
-                  <span className="text-[#D4D4D4]">/</span>
-                  <span className={v.statusColor}>{v.status}</span>
+              <div className="md:col-span-4 space-y-1">
+                <div className="text-xs font-mono text-[#888888]">
+                  {track.num} / {track.tag}
                 </div>
-                <h2 className="text-2xl font-semibold tracking-tight text-[#111111]">
-                  {v.name}
+                <h2 className="text-xl font-semibold tracking-tight text-[#111111]">
+                  {track.title}
                 </h2>
-                <p className="text-xs text-[#777777]">{v.category}</p>
               </div>
 
-              {/* Middle description + points */}
-              <div className="md:col-span-5 space-y-4">
+              <div className="md:col-span-5">
                 <p className="text-[15px] text-[#444444] leading-relaxed">
-                  {v.description}
+                  {track.description}
                 </p>
-                <ul className="space-y-1.5 text-sm text-[#555555]">
-                  {v.points.map((pt) => (
-                    <li key={pt} className="flex items-start gap-2.5">
-                      <span className="text-[#999999] select-none">—</span>
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
               </div>
 
-              {/* Right link */}
-              <div className="md:col-span-3 md:text-right">
-                {v.href && v.domain ? (
-                  <a
-                    href={v.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[#111111] underline underline-offset-4 decoration-[#D4D4D4] hover:decoration-[#111111] transition-colors"
-                  >
-                    <span>{v.domain}</span>
-                    <ArrowUpRight size={14} />
-                  </a>
-                ) : (
-                  <Link
-                    href={href("/research")}
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[#666666] hover:text-[#111111] transition-colors"
-                  >
-                    <span>Research notes</span>
-                    <ArrowRight size={14} />
-                  </Link>
-                )}
+              <div className="md:col-span-3">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[#888888] mb-1">
+                  Focus
+                </div>
+                <p className="text-xs text-[#555555] leading-relaxed">{track.focus}</p>
               </div>
             </section>
           ))}
         </div>
 
-        <div className="pt-12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Fellowship / Proof of Work Callout */}
+        <div className="py-12 border-b border-[#E7E5E4] grid md:grid-cols-12 gap-8 items-center">
+          <div className="md:col-span-8 space-y-2">
+            <div className="text-xs font-mono text-[#2563EB]">OPEN VECTOR · INVITE / APPLICATION</div>
+            <h3 className="text-2xl font-semibold tracking-tight text-[#111111]">
+              Guest Builder Sprint Seat
+            </h3>
+            <p className="text-sm text-[#555555] leading-relaxed max-w-xl">
+              We periodically sponsor exceptional builders and researchers to collaborate on zero-to-one sprints. No resume theater—only GitHub PRs and working code.
+            </p>
+          </div>
+          <div className="md:col-span-4 md:text-right">
+            <a
+              href={SEPTET_APPLY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-md text-sm font-medium bg-[#111111] text-white hover:bg-[#2a2a2a] transition-colors"
+            >
+              <span>Submit proof of work</span>
+              <ArrowUpRight size={14} />
+            </a>
+          </div>
+        </div>
+
+        <div className="pt-12 flex flex-wrap items-center justify-between gap-4">
           <p className="text-sm text-[#555555]">
-            Want to partner with us or adopt one of our platforms?
+            Interested in collaborating or partnering with the lab?
           </p>
           <Link
             href={href("/contact")}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md text-sm font-medium bg-[#111111] text-white hover:bg-[#2a2a2a] transition-colors self-start"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#111111] underline underline-offset-4 decoration-[#D4D4D4] hover:decoration-[#111111]"
           >
-            <span>Contact us</span>
+            <span>Initiate conversation</span>
             <ArrowRight size={14} />
           </Link>
         </div>

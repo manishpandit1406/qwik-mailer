@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { ArrowUpRight, Menu, X } from "lucide-react";
 
 const SeptetBaseContext = createContext<string>("");
 
@@ -19,12 +19,12 @@ export function useSeptetHref() {
 
 const NAV_ITEMS = [
   { label: "Philosophy", path: "/philosophy" },
-  { label: "Ventures", path: "/ventures" },
   { label: "Research", path: "/research" },
+  { label: "Ventures", path: "/ventures" },
   { label: "Contact", path: "/contact" },
 ];
 
-const CAREERS_URL =
+export const SEPTET_APPLY_URL =
   "https://apply.septetlabs.in/septet-labs-remote-internship-application";
 
 export function SeptetShell({
@@ -77,24 +77,36 @@ export function SeptetShell({
               <span>Septet Labs</span>
             </Link>
 
-            <nav className="hidden sm:flex items-center gap-7 text-[14px]">
-              {NAV_ITEMS.map((item) => {
-                const isActive = normalizedPath.startsWith(item.path);
-                return (
-                  <Link
-                    key={item.path}
-                    href={buildHref(item.path)}
-                    className={`transition-colors ${
-                      isActive
-                        ? "text-[#111111] font-medium underline underline-offset-8 decoration-[#111111]"
-                        : "text-[#666666] hover:text-[#111111]"
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
+            <div className="hidden sm:flex items-center gap-7 text-[14px]">
+              <nav className="flex items-center gap-7">
+                {NAV_ITEMS.map((item) => {
+                  const isActive = normalizedPath.startsWith(item.path);
+                  return (
+                    <Link
+                      key={item.path}
+                      href={buildHref(item.path)}
+                      className={`transition-colors ${
+                        isActive
+                          ? "text-[#111111] font-medium underline underline-offset-8 decoration-[#111111]"
+                          : "text-[#666666] hover:text-[#111111]"
+                      }`}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              <a
+                href={SEPTET_APPLY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-md text-[13px] font-medium bg-[#111111] text-white hover:bg-[#2a2a2a] transition-colors"
+              >
+                <span>Join</span>
+                <ArrowUpRight size={13} />
+              </a>
+            </div>
 
             <button
               type="button"
@@ -131,6 +143,15 @@ export function SeptetShell({
                   {item.label}
                 </Link>
               ))}
+              <a
+                href={SEPTET_APPLY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block pt-2 text-sm font-medium text-[#111111]"
+              >
+                Join the Squad ↗
+              </a>
             </div>
           )}
         </header>
@@ -151,39 +172,24 @@ export function SeptetShell({
               <Link href={buildHref("/philosophy")} className="hover:text-[#111111] transition-colors">
                 Philosophy
               </Link>
-              <Link href={buildHref("/ventures")} className="hover:text-[#111111] transition-colors">
-                Ventures
-              </Link>
               <Link href={buildHref("/research")} className="hover:text-[#111111] transition-colors">
                 Research
+              </Link>
+              <Link href={buildHref("/ventures")} className="hover:text-[#111111] transition-colors">
+                Ventures
               </Link>
               <Link href={buildHref("/contact")} className="hover:text-[#111111] transition-colors">
                 Contact
               </Link>
               <a
-                href={CAREERS_URL}
+                href={SEPTET_APPLY_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:text-[#111111] transition-colors"
               >
-                Careers ↗
+                Apply ↗
               </a>
-              <a
-                href="https://www.qwikmailer.in/privacy"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-[#111111] transition-colors"
-              >
-                Privacy
-              </a>
-              <a
-                href="https://www.qwikmailer.in/terms"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-[#111111] transition-colors"
-              >
-                Terms
-              </a>
+              <span className="text-[#999999]">© 2026 Septet Labs</span>
             </div>
           </div>
         </footer>

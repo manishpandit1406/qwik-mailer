@@ -2,15 +2,13 @@
 
 import { useState } from "react";
 import { ArrowUpRight, Check, Copy } from "lucide-react";
-
-const CAREERS_URL =
-  "https://apply.septetlabs.in/septet-labs-remote-internship-application";
+import { SEPTET_APPLY_URL } from "@/components/septet/SeptetShell";
 
 export default function SeptetContactPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [topic, setTopic] = useState("General Inquiry");
+  const [topic, setTopic] = useState("Research Collaboration");
   const [message, setMessage] = useState("");
 
   const handleCopy = (text: string, id: string) => {
@@ -37,12 +35,12 @@ export default function SeptetContactPage() {
             Get in touch.
           </h1>
           <p className="text-base text-[#555555] leading-relaxed">
-            For venture inquiries, partnerships, research collaboration, or product support, write to us directly.
+            For deep-tech partnerships, research discussions, or builder fellowships, write to us directly.
           </p>
         </div>
 
         <div className="py-12 grid md:grid-cols-12 gap-12 items-start">
-          {/* Left: Plain Contact Directory */}
+          {/* Left: Direct Channels */}
           <div className="md:col-span-5 space-y-8">
             <div className="space-y-4">
               <h2 className="text-xs font-mono uppercase tracking-wider text-[#888888]">
@@ -51,7 +49,7 @@ export default function SeptetContactPage() {
 
               {[
                 { label: "General & Partnerships", address: "contact@septetlabs.in", id: "contact" },
-                { label: "Product Inquiries", address: "hello@septetlabs.in", id: "hello" },
+                { label: "Lab Inquiries", address: "hello@septetlabs.in", id: "hello" },
               ].map((item) => (
                 <div
                   key={item.id}
@@ -87,7 +85,7 @@ export default function SeptetContactPage() {
 
             <div className="space-y-3 text-sm">
               <h2 className="text-xs font-mono uppercase tracking-wider text-[#888888]">
-                Elsewhere
+                Links
               </h2>
               <div>
                 <a
@@ -101,19 +99,19 @@ export default function SeptetContactPage() {
               </div>
               <div>
                 <a
-                  href={CAREERS_URL}
+                  href={SEPTET_APPLY_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-[#111111] hover:text-[#2563EB] transition-colors"
                 >
-                  Careers &amp; Fellowship <ArrowUpRight size={14} />
+                  Remote Internship / Proof of Work <ArrowUpRight size={14} />
                 </a>
               </div>
-              <p className="text-xs text-[#777777] pt-2">septetlabs.in · India</p>
+              <p className="text-xs text-[#777777] pt-2">septetlabs.in</p>
             </div>
           </div>
 
-          {/* Right: Minimal Clean Form */}
+          {/* Right: Clean Form */}
           <div className="md:col-span-7">
             <h2 className="text-xs font-mono uppercase tracking-wider text-[#888888] mb-6">
               Write a message
@@ -157,10 +155,10 @@ export default function SeptetContactPage() {
                   onChange={(e) => setTopic(e.target.value)}
                   className="input"
                 >
-                  <option value="General Inquiry">General Inquiry</option>
+                  <option value="Research Collaboration">Research Collaboration</option>
                   <option value="Partnerships">Partnerships</option>
-                  <option value="Ventures">Ventures</option>
-                  <option value="Research">Research</option>
+                  <option value="Venture Studio">Venture Studio</option>
+                  <option value="General Inquiry">General Inquiry</option>
                 </select>
               </div>
 
@@ -173,7 +171,7 @@ export default function SeptetContactPage() {
                   rows={5}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="How can we help?"
+                  placeholder="Share what you are working on..."
                   className="input resize-none"
                 />
               </div>

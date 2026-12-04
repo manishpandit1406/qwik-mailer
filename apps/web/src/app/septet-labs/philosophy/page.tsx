@@ -9,32 +9,31 @@ const MANIFESTO_SECTIONS = [
     num: "01",
     title: "Execution over talk",
     paragraphs: [
-      "Ideas are cheap until they run in production. We prefer shipping working prototypes and testing them against real usage over spending weeks polishing slide decks.",
-      "Working software exposes assumptions immediately. Real latency, edge cases, and customer behavior teach us more in days than months of theoretical debate.",
+      "Building working prototypes and functional code matters more than endless discussions. We believe working software and real latency benchmarks invalidate thousands of words of theory.",
+      "Every hypothesis is tested in code early. Compiling systems and live benchmarks settle architectural questions faster than committee meetings.",
     ],
   },
   {
     num: "02",
     title: "Interdependence",
     paragraphs: [
-      "Most organizations slow down because research, engineering, and product live in separate silos with heavy handoff layers.",
-      "At Septet Labs, research and product engineering sit together. Findings flow straight into real software, and customer problems shape what we study next.",
+      "Traditional organizations suffer from coordination drag, endless meetings, and political overhead.",
+      "We operate with zero hierarchy drag—systems engineers, AI researchers, and product architects collaborate as a single cognitive mesh where breakthroughs move straight into production.",
     ],
   },
   {
     num: "03",
     title: "Radical resourcefulness",
     paragraphs: [
-      "Hard constraints usually produce better engineering. Rather than masking bottlenecks with unnecessary layers, we simplify the underlying architecture.",
-      "Clean protocols, disciplined scope, and fast iteration let a focused lab compete with much larger teams without sacrificing reliability.",
+      "Turning complex technical bottlenecks into scalable systems does not require throwing massive compute at every problem.",
+      "We engineer lighter quantization, leaner runtimes, and cleaner protocols—achieving high output through architectural precision.",
     ],
   },
   {
     num: "04",
-    title: "First principles",
+    title: "Zero-to-one velocity",
     paragraphs: [
-      "Before adopting any pattern or abstraction, we try to understand the fundamentals underneath—protocols, data flow, failure modes, and human ergonomics.",
-      "That habit keeps our systems understandable, debuggable, and adaptable as AI and software tooling evolve.",
+      "From mathematical framing and interface contracts to tested, deployed artifacts, we compress the loop between abstract research and working reality.",
     ],
   },
 ];
@@ -46,12 +45,14 @@ export default function SeptetPhilosophyPage() {
     <div className="px-6 py-16 sm:py-24">
       <div className="max-w-5xl mx-auto">
         <div className="max-w-2xl pb-14 border-b border-[#E7E5E4]">
-          <p className="text-[13px] font-medium text-[#2563EB] mb-3">Philosophy</p>
+          <p className="text-[13px] font-medium text-[#2563EB] mb-3">
+            Core Ideology &amp; Manifesto
+          </p>
           <h1 className="text-4xl sm:text-5xl font-semibold tracking-[-0.03em] text-[#111111] mb-5 leading-[1.08]">
-            Quiet progress, loud results.
+            Engineered for asymmetric output.
           </h1>
           <p className="text-base text-[#555555] leading-relaxed">
-            Septet Labs was started around a simple observation: small, focused groups build better technology when they spend less time coordinating and more time making things work.
+            Quiet progress, loud results. Septet Labs exists to turn frontier systems and AI research into lean, durable zero-to-one ventures.
           </p>
         </div>
 
@@ -63,7 +64,7 @@ export default function SeptetPhilosophyPage() {
             >
               <div className="md:col-span-4">
                 <div className="text-xs font-mono text-[#888888] mb-1.5">
-                  {section.num}
+                  PILLAR {section.num}
                 </div>
                 <h2 className="text-xl font-semibold tracking-tight text-[#111111]">
                   {section.title}
@@ -86,21 +87,21 @@ export default function SeptetPhilosophyPage() {
 
         <div className="pt-12 flex flex-wrap items-center justify-between gap-4">
           <p className="text-sm text-[#555555]">
-            See how these principles translate into live products and research.
+            See our frontier research testbeds and venture thesis.
           </p>
           <div className="flex items-center gap-5">
-            <Link
-              href={href("/ventures")}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#111111] underline underline-offset-4 decoration-[#D4D4D4] hover:decoration-[#111111]"
-            >
-              <span>Ventures</span>
-              <ArrowRight size={14} />
-            </Link>
             <Link
               href={href("/research")}
               className="inline-flex items-center gap-1.5 text-sm font-medium text-[#111111] underline underline-offset-4 decoration-[#D4D4D4] hover:decoration-[#111111]"
             >
               <span>Research</span>
+              <ArrowRight size={14} />
+            </Link>
+            <Link
+              href={href("/ventures")}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#111111] underline underline-offset-4 decoration-[#D4D4D4] hover:decoration-[#111111]"
+            >
+              <span>Ventures</span>
               <ArrowRight size={14} />
             </Link>
           </div>
