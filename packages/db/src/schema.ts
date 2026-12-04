@@ -1012,6 +1012,7 @@ export const emailClickLogs = pgTable("email_click_logs", {
 
 export const offerLetters = pgTable("offer_letters", {
   id: uuid("id").primaryKey().defaultRandom(),
+  verifyToken: varchar("verify_token", { length: 64 }).notNull().unique(),
   refCode: varchar("ref_code", { length: 64 }).notNull().unique(),
   refDisplay: varchar("ref_display", { length: 64 }).notNull(),
   candidateName: varchar("candidate_name", { length: 255 }).notNull(),

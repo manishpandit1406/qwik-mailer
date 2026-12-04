@@ -17,6 +17,7 @@ import { useSeptetHref } from "@/components/septet/SeptetShell";
 const API = process.env.NEXT_PUBLIC_API_URL || "https://api.qwikmailer.in";
 
 interface VerifyRecord {
+  verifyToken?: string;
   refCode: string;
   refDisplay: string;
   candidateName: string;
@@ -137,7 +138,7 @@ export default function SeptetVerifyDetailPage() {
 
           {/* Details */}
           <div className="p-6 sm:p-8 space-y-5">
-            <div className="flex items-center justify-between border-b border-[#F0EFED] pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#F0EFED] pb-4">
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-[#777777]">
                   Reference Number
@@ -146,9 +147,16 @@ export default function SeptetVerifyDetailPage() {
                   {record.refDisplay}
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 text-xs text-[#555555]">
-                <ShieldCheck size={15} className="text-[#175bf2]" />
-                <span>{verified ? "Authentic Record" : "Inactive"}</span>
+              <div className="sm:text-right">
+                <div className="inline-flex items-center gap-1.5 text-xs text-[#555555]">
+                  <ShieldCheck size={15} className="text-[#175bf2]" />
+                  <span>{verified ? "Authentic Record" : "Inactive"}</span>
+                </div>
+                {record.verifyToken && (
+                  <div className="text-[11px] font-mono text-[#777777] mt-0.5">
+                    ID: {record.verifyToken}
+                  </div>
+                )}
               </div>
             </div>
 

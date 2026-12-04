@@ -5,14 +5,8 @@ import { useRouter } from "next/navigation";
 import { ShieldCheck, ArrowRight, Search } from "lucide-react";
 import { useSeptetHref } from "@/components/septet/SeptetShell";
 
-function normalizeRefInput(raw: string): string {
-  return raw
-    .trim()
-    .toUpperCase()
-    .replace(/\s*\/\s*/g, "-")
-    .replace(/[^A-Z0-9-]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
+function cleanTokenInput(raw: string): string {
+  return raw.trim().replace(/\s+/g, "");
 }
 
 export default function SeptetVerifyIndexPage() {
@@ -22,9 +16,9 @@ export default function SeptetVerifyIndexPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const norm = normalizeRefInput(refInput);
-    if (!norm) return;
-    router.push(buildHref(`/verify/${encodeURIComponent(norm)}`));
+    const token = cleanTokenInput(refInput);
+    if (!token) return;
+    router.push(buildHref(`/verify/${encodeURIComponent(token)}`));
   };
 
   return (
@@ -38,7 +32,7 @@ export default function SeptetVerifyIndexPage() {
         Verify a Septet Labs Offer Letter
       </h1>
       <p className="text-[15px] leading-relaxed text-[#555555] max-w-xl mb-10">
-        Scan the QR code printed on any official Septet Labs offer letter or enter the reference number below to confirm its authenticity and issuance status.
+        Scan the QR code printed on any official Septet Labs offer letter or paste its unique verification ID below to confirm authenticity and current status.
       </p>
 
       <form
@@ -49,7 +43,7 @@ export default function SeptetVerifyIndexPage() {
           htmlFor="ref-code-input"
           className="block text-xs font-semibold uppercase tracking-wider text-[#666666] mb-2.5"
         >
-          Offer Reference Number
+          Unique Verification ID
         </label>
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
@@ -62,8 +56,8 @@ export default function SeptetVerifyIndexPage() {
               type="text"
               value={refInput}
               onChange={(e) => setRefInput(e.target.value)}
-              placeholder="e.g. SL-2026-OL-045 or SL / 2026 / OL-045"
-              className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-[#E7E5E4] bg-[#FCFCFA] text-sm text-[#111111] placeholder:text-[#999999] focus:outline-none focus:border-[#111111]"
+              placeholder="Paste unique verification ID from QR or email"
+              className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-[#E7E5E4] bg-[#FCFCFA] text-sm font-mono text-[#111111] placeholder:font-sans placeholder:text-[#999999] focus:outline-none focus:border-[#111111]"
             />
           </div>
           <button
@@ -76,8 +70,7 @@ export default function SeptetVerifyIndexPage() {
           </button>
         </div>
         <p className="mt-3 text-xs text-[#777777]">
-          Accepted formats: <code className="font-mono text-[#333333]">SL-2026-OL-045</code> or{" "}
-          <code className="font-mono text-[#333333]">SL / 2026 / OL-045</code>
+          Each offer letter has a private cryptographic Verification ID embedded in its QR code.
         </p>
       </form>
     </div>

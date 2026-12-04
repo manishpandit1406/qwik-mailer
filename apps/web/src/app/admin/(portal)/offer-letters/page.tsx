@@ -794,10 +794,9 @@ export default function AdminOfferLettersPage() {
                   {editingId ? "Edit Offer Letter" : "Create Official Offer Letter"}
                 </h2>
                 <p className="text-xs text-gray-500">
-                  QR code automatically links to{" "}
-                  <span className="font-mono text-gray-700">
-                    septetlabs.in/verify/{(form.refDisplay || nextRef.refDisplay).replace(/\s*\/\s*/g, "-")}
-                  </span>
+                  {editingId
+                    ? `Verification link uses private random ID (${offers.find((o) => o.id === editingId)?.verifyUrl || "septetlabs.in/verify/..."})`
+                    : "QR code automatically uses a unique unguessable random ID (ref no. stays hidden from public URL)"}
                 </p>
               </div>
               <button onClick={() => setEditorOpen(false)} className="p-1.5 text-gray-400 hover:text-gray-700">

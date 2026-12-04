@@ -1,11 +1,16 @@
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";
 import { db, offerLetters } from "@qwikmailer/db";
-import { desc, sql } from "drizzle-orm";
+import { desc, eq, isNull, sql } from "drizzle-orm";
 
 export type OfferLetterRecord = typeof offerLetters.$inferSelect;
+
+export function generateVerifyToken(): string {
+  return crypto.randomBytes(8).toString("hex");
+}
 
 export function normalizeRefCode(raw: string): string {
   return String(raw || "")
@@ -23,8 +28,8 @@ export function formatRefDisplay(refCode: string): string {
   return refCode;
 }
 
-export function buildVerifyUrl(refCode: string): string {
-  return `https://septetlabs.in/verify/${encodeURIComponent(normalizeRefCode(refCode))}`;
+export function buildVerifyUrl(verifyToken: string): string {
+  return `https://septetlabs.in/verify/${encodeURIComponent(String(verifyToken || "").trim())}`;
 }
 
 export function sanitizePdfText(text: string): string {
@@ -357,8 +362,8 @@ export async function generateOfferLetterPdf(offer: OfferLetterRecord): Promise<
     page.drawLine({ start: { x: s.lineX, y: s.y - 1 }, end: { x: s.lineEnd, y: s.y - 1 }, thickness: 0.7, color: slate500 });
   }
 
-  // Verification QR Code (strict clean HTTPS URL -> never errors on mobile scanners!)
-  const verifyUrl = buildVerifyUrl(offer.refCode);
+  // Verification QR Code (strict clean HTTPS URL using unique random token -> no ref enumeration!)
+  const verifyUrl = buildVerifyUrl(offer.verifyToken);
   const qrBuffer = await QRCode.toBuffer(verifyUrl, {
     width: 240,
     margin: 1,
@@ -430,7 +435,7 @@ export function buildOfferEmailHtml(offer: OfferLetterRecord): string {
   const safeDate = escapeHtml(offer.offerDate);
   const safeRef = escapeHtml(offer.refDisplay);
   const fileName = escapeHtml(`${offer.candidateName.trim().replace(/\s+/g, "_")}_SeptetLabs_OfferLetter_${offer.refCode}.pdf`);
-  const verifyUrl = buildVerifyUrl(offer.refCode);
+  const verifyUrl = buildVerifyUrl(offer.verifyToken);
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -578,7 +583,7 @@ Offer Summary:
 - Duration: ${offer.duration || "2-3 Months"}
 - Date of Offer: ${offer.offerDate}
 - Ref Number: ${offer.refDisplay}
-- Verification URL: ${buildVerifyUrl(offer.refCode)}
+- Verification URL: ${buildVerifyUrl(offer.verifyToken)}
 
 Please find your official offer letter attached to this email. Kindly review the document, sign the Candidate Acceptance section, and reply to this email with the signed copy to confirm your acceptance.
 
@@ -609,6 +614,7 @@ export async function ensureOfferLettersTableAndSeed(): Promise<void> {
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS offer_letters (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      verify_token varchar(64),
       ref_code varchar(64) NOT NULL UNIQUE,
       ref_display varchar(64) NOT NULL,
       candidate_name varchar(255) NOT NULL,
@@ -635,12 +641,27 @@ export async function ensureOfferLettersTableAndSeed(): Promise<void> {
       created_at timestamp NOT NULL DEFAULT now(),
       updated_at timestamp NOT NULL DEFAULT now()
     );
+    ALTER TABLE offer_letters ADD COLUMN IF NOT EXISTS verify_token varchar(64);
     CREATE INDEX IF NOT EXISTS offer_letters_ref_code_idx ON offer_letters (ref_code);
     CREATE INDEX IF NOT EXISTS offer_letters_email_idx ON offer_letters (candidate_email);
   `);
 
+  const missingTokens = await db.select({ id: offerLetters.id }).from(offerLetters).where(isNull(offerLetters.verifyToken));
+  for (const row of missingTokens) {
+    await db
+      .update(offerLetters)
+      .set({ verifyToken: generateVerifyToken() })
+      .where(eq(offerLetters.id, row.id));
+  }
+
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS offer_letters_verify_token_unique ON offer_letters (verify_token);
+    ALTER TABLE offer_letters ALTER COLUMN verify_token SET NOT NULL;
+  `);
+
   const seeds = [
     {
+      verifyToken: generateVerifyToken(),
       refCode: "SL-2026-OL-042",
       refDisplay: "SL / 2026 / OL-042",
       candidateName: "Mannat Shree",
@@ -665,6 +686,7 @@ export async function ensureOfferLettersTableAndSeed(): Promise<void> {
       sentBy: "hello@septetlabs.in",
     },
     {
+      verifyToken: generateVerifyToken(),
       refCode: "SL-2026-OL-043",
       refDisplay: "SL / 2026 / OL-043",
       candidateName: "Himanshu Mishra",
@@ -686,6 +708,7 @@ export async function ensureOfferLettersTableAndSeed(): Promise<void> {
       sentBy: "hello@septetlabs.in",
     },
     {
+      verifyToken: generateVerifyToken(),
       refCode: "SL-2026-OL-044",
       refDisplay: "SL / 2026 / OL-044",
       candidateName: "Jeet Das",
@@ -708,6 +731,7 @@ export async function ensureOfferLettersTableAndSeed(): Promise<void> {
       sentBy: "hello@septetlabs.in",
     },
     {
+      verifyToken: generateVerifyToken(),
       refCode: "SL-2026-OL-045",
       refDisplay: "SL / 2026 / OL-045",
       candidateName: "R Sreedhana",

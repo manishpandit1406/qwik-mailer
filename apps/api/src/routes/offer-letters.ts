@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { desc, eq, ilike, or, inArray } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { db, emails, formSubmissions, offerLetters, domains, teams } from "@qwikmailer/db";
 import {
@@ -9,6 +9,7 @@ import {
   buildVerifyUrl,
   formatRefDisplay,
   generateOfferLetterPdf,
+  generateVerifyToken,
   getNextSequentialRef,
   normalizeRefCode,
 } from "../services/offer-letter.service.js";
@@ -36,19 +37,16 @@ function getOfferPdfFilename(candidateName: string, refCode: string): string {
 }
 
 export async function offerLetterPublicRoutes(app: FastifyInstance) {
-  // Public endpoint for QR verification at https://septetlabs.in/verify/<code>
+  // Public endpoint for QR verification at https://septetlabs.in/verify/<random_verify_token>
   app.get("/verify/:code", async (req, reply) => {
     const { code } = req.params as { code: string };
-    const normalized = normalizeRefCode(decodeURIComponent(code || ""));
-    if (!normalized) {
-      return reply.code(400).send({ success: false, error: "Invalid reference code" });
+    const verifyToken = decodeURIComponent(code || "").trim();
+    if (!verifyToken) {
+      return reply.code(400).send({ success: false, error: "Invalid verification ID" });
     }
 
     const offer = await db.query.offerLetters.findFirst({
-      where: or(
-        eq(offerLetters.refCode, normalized),
-        ilike(offerLetters.refCode, `%${normalized}`)
-      ),
+      where: eq(offerLetters.verifyToken, verifyToken),
     });
 
     if (!offer) {
@@ -66,6 +64,7 @@ export async function offerLetterPublicRoutes(app: FastifyInstance) {
       success: true,
       verified: !isRevoked,
       data: {
+        verifyToken: offer.verifyToken,
         refCode: offer.refCode,
         refDisplay: offer.refDisplay,
         candidateName: offer.candidateName,
@@ -79,7 +78,7 @@ export async function offerLetterPublicRoutes(app: FastifyInstance) {
         status: offer.status,
         revoked: isRevoked,
         pendingIssue: isDraft,
-        verifyUrl: buildVerifyUrl(offer.refCode),
+        verifyUrl: buildVerifyUrl(offer.verifyToken),
         issuedAt: offer.createdAt,
         sentAt: offer.sentAt,
       },
@@ -158,7 +157,7 @@ export async function adminOfferLetterRoutes(app: FastifyInstance) {
       success: true,
       data: list.map((item) => ({
         ...item,
-        verifyUrl: buildVerifyUrl(item.refCode),
+        verifyUrl: buildVerifyUrl(item.verifyToken),
       })),
       nextRef,
     });
@@ -240,6 +239,7 @@ export async function adminOfferLetterRoutes(app: FastifyInstance) {
     const [created] = await db
       .insert(offerLetters)
       .values({
+        verifyToken: generateVerifyToken(),
         refCode,
         refDisplay,
         candidateName: parsed.candidateName.trim(),
@@ -266,7 +266,7 @@ export async function adminOfferLetterRoutes(app: FastifyInstance) {
 
     return reply.code(201).send({
       success: true,
-      data: { ...created, verifyUrl: buildVerifyUrl(created.refCode) },
+      data: { ...created, verifyUrl: buildVerifyUrl(created.verifyToken) },
     });
   });
 
@@ -317,7 +317,7 @@ export async function adminOfferLetterRoutes(app: FastifyInstance) {
 
     return reply.send({
       success: true,
-      data: { ...updated, verifyUrl: buildVerifyUrl(updated.refCode) },
+      data: { ...updated, verifyUrl: buildVerifyUrl(updated.verifyToken) },
     });
   });
 
@@ -355,7 +355,7 @@ export async function adminOfferLetterRoutes(app: FastifyInstance) {
         filename: getOfferPdfFilename(offer.candidateName, offer.refCode),
         html: buildOfferEmailHtml(offer),
         text: buildOfferEmailText(offer),
-        verifyUrl: buildVerifyUrl(offer.refCode),
+        verifyUrl: buildVerifyUrl(offer.verifyToken),
       },
     });
   });
@@ -458,7 +458,7 @@ export async function adminOfferLetterRoutes(app: FastifyInstance) {
       success: true,
       data: {
         ...updated,
-        verifyUrl: buildVerifyUrl(updated.refCode),
+        verifyUrl: buildVerifyUrl(updated.verifyToken),
         messageId: info.messageId,
       },
     });
