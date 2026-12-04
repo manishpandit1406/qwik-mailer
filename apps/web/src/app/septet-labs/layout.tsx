@@ -4,8 +4,7 @@ import { SeptetShell } from "@/components/septet/SeptetShell";
 
 export const metadata: Metadata = {
   title: {
-    default: "Septet Labs — Architecting the Unseen",
-    template: "%s — Septet Labs",
+    absolute: "Septet Labs — Architecting the Unseen",
   },
   description:
     "An elite 7-member deep-tech squad building autonomous systems, AI-driven solutions, and zero-to-one startups through relentless execution.",
