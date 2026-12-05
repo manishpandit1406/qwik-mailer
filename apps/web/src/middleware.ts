@@ -48,14 +48,22 @@ export function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL("/video-editor", "https://apply.septetlabs.in"));
     }
 
-    // Redirect Interview Lobby Check-In form to septetlabs.in/interview-check-in (skip iframe preview thumbnails)
+    // Redirect Interview Lobby Check-In public form URLs to septetlabs.in/interview-check-in
+    // Never intercept /dashboard, /forms-dashboard, /admin, or ?preview=true iframe thumbnails
+    const isDashboardOrAdminRoute =
+      pathname.startsWith("/dashboard") ||
+      pathname.startsWith("/forms-dashboard") ||
+      pathname.startsWith("/admin");
+
     if (
+      !isDashboardOrAdminRoute &&
       request.nextUrl.searchParams.get("preview") !== "true" &&
       (pathname === "/check-in" ||
         pathname === "/interview-check-in" ||
         pathname === "/interview-checkin" ||
-        pathname.includes("ca8c554b-aeaa-45dd-a618-8377f256b137") ||
-        pathname.includes("interview-lobby-check-in"))
+        (pathname.startsWith("/f/") &&
+          (pathname.includes("ca8c554b-aeaa-45dd-a618-8377f256b137") ||
+            pathname.includes("interview-lobby-check-in"))))
     ) {
       return NextResponse.redirect(new URL("/interview-check-in", "https://septetlabs.in"));
     }
@@ -135,12 +143,13 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // Redirect Interview Lobby Check-In form URLs on main qwikmailer.in domains to septetlabs.in/interview-check-in
+  // Redirect public /f/... URLs for Interview Lobby Check-In on main qwikmailer.in domains to septetlabs.in/interview-check-in
   if (
     !isFormsSubdomain &&
     host.includes("qwikmailer.in") &&
     !host.startsWith("septet.") &&
     request.nextUrl.searchParams.get("preview") !== "true" &&
+    request.nextUrl.pathname.startsWith("/f/") &&
     (request.nextUrl.pathname.includes("ca8c554b-aeaa-45dd-a618-8377f256b137") ||
       request.nextUrl.pathname.includes("interview-lobby-check-in"))
   ) {
