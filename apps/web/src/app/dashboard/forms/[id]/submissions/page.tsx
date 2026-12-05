@@ -471,6 +471,21 @@ export default function FormSubmissionsPage() {
 
             {/* Right: Actions Toolbar */}
             <div className="flex items-center gap-2 flex-wrap shrink-0">
+              {/* Submissions | Views Switcher */}
+              <div className="inline-flex rounded-xl bg-gray-100/80 p-0.5 border border-gray-200/80 shadow-2xs">
+                <span className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-2xs flex items-center gap-1.5">
+                  <Users size={13} />
+                  <span>Submissions ({totalSubmissions})</span>
+                </span>
+                <Link
+                  href={`${basePath}/${formId}/views`}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-600 hover:text-gray-900 hover:bg-white transition-all flex items-center gap-1.5"
+                >
+                  <Eye size={13} />
+                  <span>Views ({form?.views ?? 0})</span>
+                </Link>
+              </div>
+
               {/* Form Links Button Group */}
               <div className="inline-flex rounded-xl bg-gray-100/80 p-0.5 border border-gray-200/80 shadow-2xs">
                 <button
@@ -630,7 +645,10 @@ export default function FormSubmissionsPage() {
           </div>
 
           {/* Verified Views */}
-          <div className="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs hover:border-blue-200 hover:shadow-md transition-all group">
+          <Link
+            href={`${basePath}/${formId}/views`}
+            className="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs hover:border-blue-300 hover:shadow-md transition-all group block"
+          >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
                 Verified Views
@@ -644,10 +662,10 @@ export default function FormSubmissionsPage() {
                 {(form?.views ?? 0).toLocaleString()}
               </div>
             </div>
-            <div className="mt-2 text-[11px] text-gray-400">
-              Form landing page visits
+            <div className="mt-2 text-[11px] text-blue-600 font-medium">
+              Click to see who viewed →
             </div>
-          </div>
+          </Link>
 
           {/* Conversion Rate */}
           <div className="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs hover:border-emerald-200 hover:shadow-md transition-all group">

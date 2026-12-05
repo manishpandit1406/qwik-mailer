@@ -445,6 +445,30 @@ export const formSubmissions = pgTable(
   ]
 );
 
+export const formViews = pgTable(
+  "form_views",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    formId: uuid("form_id").notNull().references(() => forms.id, { onDelete: "cascade" }),
+    teamId: uuid("team_id").notNull().references(() => teams.id, { onDelete: "cascade" }),
+    viewerKey: varchar("viewer_key", { length: 255 }).notNull(),
+    viewerEmail: varchar("viewer_email", { length: 255 }),
+    viewerName: varchar("viewer_name", { length: 255 }),
+    source: varchar("source", { length: 32 }).default("anonymous").notNull(),
+    ip: varchar("ip", { length: 45 }),
+    userAgent: text("user_agent"),
+    viewCount: integer("view_count").default(1).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    lastViewedAt: timestamp("last_viewed_at").defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("form_views_form_viewer_key_idx").on(t.formId, t.viewerKey),
+    index("form_views_form_idx").on(t.formId),
+    index("form_views_team_idx").on(t.teamId),
+    index("form_views_email_idx").on(t.viewerEmail),
+  ]
+);
+
 // ─── Emails ───────────────────────────────────────────────────────────────────
 
 export const emails = pgTable(
@@ -940,12 +964,18 @@ export const supportTicketMessagesRelations = relations(supportTicketMessages, (
 export const formsRelations = relations(forms, ({ one, many }) => ({
   team: one(teams, { fields: [forms.teamId], references: [teams.id] }),
   submissions: many(formSubmissions),
+  viewRecords: many(formViews),
 }));
 
 export const formSubmissionsRelations = relations(formSubmissions, ({ one }) => ({
   form: one(forms, { fields: [formSubmissions.formId], references: [forms.id] }),
   contact: one(contacts, { fields: [formSubmissions.contactId], references: [contacts.id] }),
   team: one(teams, { fields: [formSubmissions.teamId], references: [teams.id] }),
+}));
+
+export const formViewsRelations = relations(formViews, ({ one }) => ({
+  form: one(forms, { fields: [formViews.formId], references: [forms.id] }),
+  team: one(teams, { fields: [formViews.teamId], references: [teams.id] }),
 }));
 
 export const contactsRelations = relations(contacts, ({ one, many }) => ({

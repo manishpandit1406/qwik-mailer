@@ -445,13 +445,13 @@ export default function HostedFormPage() {
     }
   }
 
-  function recordGoogleView(email: string) {
+  function recordGoogleView(email: string, name?: string) {
     if (!id || !email) return;
     try {
       fetch(`${API}/v1/forms/${id}/view`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ respondentEmail: email }),
+        body: JSON.stringify({ respondentEmail: email, respondentName: name }),
       }).catch(() => {});
     } catch {}
   }
@@ -462,7 +462,7 @@ export default function HostedFormPage() {
       localStorage.setItem(`qm_form_respondent_${id}`, JSON.stringify(resp));
     } catch {}
     if (resp.email) {
-      recordGoogleView(resp.email);
+      recordGoogleView(resp.email, resp.name);
     }
   }
 
@@ -498,6 +498,7 @@ export default function HostedFormPage() {
       if (isPreview) queryParams.append("preview", "true");
       if (sessionId) queryParams.append("sessionId", sessionId);
       if (respondent?.email) queryParams.append("respondentEmail", respondent.email);
+      if (respondent?.name) queryParams.append("respondentName", respondent.name);
 
       const res = await fetch(
         `${API}/v1/forms/${id}/public?${queryParams.toString()}`

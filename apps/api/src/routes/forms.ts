@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { eq, and, desc, sql, count, or, ilike } from "drizzle-orm";
-import { db, forms, formSubmissions, contacts, contactListMembers, teams, users, teamMembers } from "@qwikmailer/db";
+import { db, forms, formSubmissions, formViews, contacts, contactListMembers, teams, users, teamMembers } from "@qwikmailer/db";
 import { authenticate, requireTeamRole, requireScope } from "../middleware/auth.js";
 import { safeFetch } from "../utils/ssrf.js";
 import {
@@ -75,6 +75,61 @@ async function resolveFormId(idOrSlug: string): Promise<string | null> {
     columns: { id: true },
   });
   return anyFound?.id || null;
+}
+
+async function upsertFormViewRecord(params: {
+  formId: string;
+  teamId: string;
+  viewerKey: string;
+  viewerEmail?: string | null;
+  viewerName?: string | null;
+  source: "google" | "anonymous";
+  ip?: string | null;
+  userAgent?: string | null;
+}) {
+  const { formId, teamId, viewerKey, viewerEmail, viewerName, source, ip, userAgent } = params;
+  const cleanEmail = viewerEmail ? viewerEmail.trim().toLowerCase() : null;
+  const cleanName = viewerName ? viewerName.trim() : null;
+  const cleanIp = ip ? String(ip).slice(0, 45) : null;
+  const cleanUa = userAgent ? String(userAgent) : null;
+
+  await db
+    .insert(formViews)
+    .values({
+      formId,
+      teamId,
+      viewerKey,
+      viewerEmail: cleanEmail,
+      viewerName: cleanName,
+      source,
+      ip: cleanIp,
+      userAgent: cleanUa,
+      viewCount: 1,
+      createdAt: new Date(),
+      lastViewedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: [formViews.formId, formViews.viewerKey],
+      set: {
+        viewerEmail: cleanEmail ? cleanEmail : sql`${formViews.viewerEmail}`,
+        viewerName: cleanName ? cleanName : sql`${formViews.viewerName}`,
+        ip: cleanIp ? cleanIp : sql`${formViews.ip}`,
+        userAgent: cleanUa ? cleanUa : sql`${formViews.userAgent}`,
+        viewCount: sql`${formViews.viewCount} + 1`,
+        lastViewedAt: new Date(),
+      },
+    });
+}
+
+function sanitizePublicFormSettings(settings: Record<string, any> | null | undefined) {
+  if (!settings || typeof settings !== "object") return {};
+  const { sequentialInterviewSchedule, ...rest } = settings;
+  return {
+    ...rest,
+    ...(sequentialInterviewSchedule
+      ? { sequentialInterviewSchedule: { enabled: !!sequentialInterviewSchedule.enabled } }
+      : {}),
+  };
 }
 
 async function verifyGoogleIdToken(token: string): Promise<{ email: string; name?: string } | null> {
@@ -385,6 +440,133 @@ export async function formRoutes(app: FastifyInstance) {
     return reply.send({ success: true, message: "Submission deleted" });
   });
 
+  // ─── Views ─────────────────────────────────────────────────────────────────
+
+  // GET /v1/forms/:id/views — paginated list of form viewers correlated with submissions
+  app.get("/:id/views", { preHandler: [authenticate, requireScope("submissions:read")] }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const { page = "1", limit = "50" } = req.query as { page?: string; limit?: string };
+
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(200, Math.max(1, parseInt(limit, 10) || 50));
+    const offset = (pageNum - 1) * limitNum;
+
+    const form = await db.query.forms.findFirst({ where: eq(forms.id, id) });
+    if (!form) return reply.code(404).send({ success: false, error: "Form not found" });
+
+    const hasAccess = await canAccessForm(form.teamId, req.user);
+    if (!hasAccess) return reply.code(403).send({ success: false, error: "Forbidden" });
+
+    const [{ total }] = await db
+      .select({ total: count() })
+      .from(formViews)
+      .where(eq(formViews.formId, id));
+
+    const [{ identified }] = await db
+      .select({ identified: count() })
+      .from(formViews)
+      .where(and(eq(formViews.formId, id), sql`${formViews.viewerEmail} IS NOT NULL`));
+
+    const viewsRows = await db.query.formViews.findMany({
+      where: eq(formViews.formId, id),
+      orderBy: [desc(formViews.lastViewedAt)],
+      limit: limitNum,
+      offset,
+    });
+
+    // Correlate each viewer against submissions to show Submitted vs Viewed Only
+    const allSubs = await db.query.formSubmissions.findMany({
+      where: eq(formSubmissions.formId, id),
+      orderBy: [desc(formSubmissions.createdAt)],
+    });
+
+    const subByEmail = new Map<string, any>();
+    for (const sub of allSubs) {
+      const dt = (sub.data || {}) as Record<string, any>;
+      const candidates = [
+        dt["Verified Google Email"],
+        dt["Registered Email Address"],
+        dt["Email Address"],
+        dt["email"],
+        dt["Email"],
+      ];
+      for (const em of candidates) {
+        const clean = String(em || "").trim().toLowerCase();
+        if (clean.includes("@") && !subByEmail.has(clean)) {
+          subByEmail.set(clean, sub);
+        }
+      }
+    }
+
+    const enriched = viewsRows.map((v) => {
+      const matchedSub = v.viewerEmail ? subByEmail.get(v.viewerEmail.trim().toLowerCase()) : undefined;
+      const subData = (matchedSub?.data || {}) as Record<string, any>;
+      return {
+        ...v,
+        submitted: !!matchedSub,
+        submittedAt: matchedSub?.createdAt || null,
+        submittedName: subData["Full Name"] || subData["Google Account Name"] || null,
+        registeredEmail: subData["Registered Email Address"] || subData["Email Address"] || null,
+        allottedSlot: subData["Allotted Time Slot"] || null,
+      };
+    });
+
+    return reply.send({
+      success: true,
+      data: enriched,
+      total: Number(total),
+      totalFormViews: form.views ?? 0,
+      identifiedCount: Number(identified),
+      totalSubmissions: allSubs.length,
+      page: pageNum,
+      limit: limitNum,
+      totalPages: Math.ceil(Number(total) / limitNum),
+    });
+  });
+
+  // GET /v1/forms/:id/views/export — CSV export of tracked viewers
+  app.get("/:id/views/export", { preHandler: [authenticate, requireScope("submissions:read")] }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const form = await db.query.forms.findFirst({ where: eq(forms.id, id) });
+    if (!form) return reply.code(404).send({ success: false, error: "Form not found" });
+
+    const hasAccess = await canAccessForm(form.teamId, req.user);
+    if (!hasAccess) return reply.code(403).send({ success: false, error: "Forbidden" });
+
+    const allViews = await db.query.formViews.findMany({
+      where: eq(formViews.formId, id),
+      orderBy: [desc(formViews.lastViewedAt)],
+    });
+
+    const escapeCsv = (val: any): string => {
+      const str = val === null || val === undefined ? "" : String(val);
+      if (str.includes(",") || str.includes("\n") || str.includes('"')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const headers = ["id", "viewer_name", "viewer_email", "source", "view_count", "first_viewed_at", "last_viewed_at", "ip", "user_agent"];
+    const rows = allViews.map((v) => [
+      escapeCsv(v.id),
+      escapeCsv(v.viewerName ?? ""),
+      escapeCsv(v.viewerEmail ?? ""),
+      escapeCsv(v.source),
+      escapeCsv(v.viewCount),
+      escapeCsv(v.createdAt ? new Date(v.createdAt).toISOString() : ""),
+      escapeCsv(v.lastViewedAt ? new Date(v.lastViewedAt).toISOString() : ""),
+      escapeCsv(v.ip ?? ""),
+      escapeCsv(v.userAgent ?? ""),
+    ]);
+
+    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const safeFormName = (form.name || "views").replace(/[^a-z0-9_-]/gi, "_");
+
+    reply.header("Content-Type", "text/csv; charset=utf-8");
+    reply.header("Content-Disposition", `attachment; filename="${safeFormName}_views.csv"`);
+    return reply.send(csv);
+  });
+
   // ─── Public ────────────────────────────────────────────────────────────────
 
   // GET /v1/forms/:id/public (No Auth)
@@ -393,11 +575,17 @@ export async function formRoutes(app: FastifyInstance) {
     const id = await resolveFormId(rawId);
     if (!id) return reply.code(404).send({ success: false, error: "Form not found", notFound: true });
 
-    const { preview, sessionId, respondentEmail } = req.query as { preview?: string, sessionId?: string, respondentEmail?: string };
+    const { preview, sessionId, respondentEmail, respondentName } = req.query as {
+      preview?: string;
+      sessionId?: string;
+      respondentEmail?: string;
+      respondentName?: string;
+    };
     const form = await db.query.forms.findFirst({
       where: eq(forms.id, id),
       columns: {
         id: true,
+        teamId: true,
         name: true,
         status: true,
         schema: true,
@@ -410,6 +598,7 @@ export async function formRoutes(app: FastifyInstance) {
     if (!form) return reply.code(404).send({ success: false, error: "Form not found", notFound: true });
 
     const formSettings = (form.settings || {}) as any;
+    const publicSafeSettings = sanitizePublicFormSettings(formSettings);
 
     // Check if form is inactive, draft, expired, or reached max submissions limit
     if (preview !== 'true') {
@@ -469,6 +658,7 @@ export async function formRoutes(app: FastifyInstance) {
             success: true,
             data: {
               ...form,
+              settings: publicSafeSettings,
               alreadySubmitted: true,
               existingSubmissionMeta: existingMeta,
               closedMessage: existingMeta
@@ -493,6 +683,16 @@ export async function formRoutes(app: FastifyInstance) {
         // Only count view if verified/logged in google account is provided
         if (cleanEmail) {
           const viewKey = `form_view_google:${id}:${cleanEmail}`;
+          upsertFormViewRecord({
+            formId: id,
+            teamId: form.teamId,
+            viewerKey: `google:${cleanEmail}`,
+            viewerEmail: cleanEmail,
+            viewerName: respondentName || null,
+            source: "google",
+            ip: req.ip,
+            userAgent: req.headers["user-agent"] ? String(req.headers["user-agent"]) : null,
+          }).catch(console.error);
           if (redis) {
             const hasViewed = await redis.get(viewKey);
             if (!hasViewed) {
@@ -506,8 +706,18 @@ export async function formRoutes(app: FastifyInstance) {
         }
       } else {
         // For forms that don't require Google Login: count unique viewer per 24 hours
+        const viewerId = sessionId || req.ip || "unknown";
+        upsertFormViewRecord({
+          formId: id,
+          teamId: form.teamId,
+          viewerKey: `anon:${viewerId}`,
+          viewerEmail: cleanEmail,
+          viewerName: respondentName || null,
+          source: cleanEmail ? "google" : "anonymous",
+          ip: req.ip,
+          userAgent: req.headers["user-agent"] ? String(req.headers["user-agent"]) : null,
+        }).catch(console.error);
         if (redis) {
-          const viewerId = sessionId || req.ip || "unknown";
           const viewKey = `form_view:${id}:${viewerId}`;
           const hasViewed = await redis.get(viewKey);
           
@@ -521,7 +731,13 @@ export async function formRoutes(app: FastifyInstance) {
       }
     }
 
-    return reply.send({ success: true, data: form });
+    return reply.send({
+      success: true,
+      data: {
+        ...form,
+        settings: publicSafeSettings,
+      },
+    });
   });
 
   // POST /v1/forms/:id/view — Explicit view ping once Google login completes
@@ -532,19 +748,30 @@ export async function formRoutes(app: FastifyInstance) {
 
     const activeForm = await db.query.forms.findFirst({
       where: and(eq(forms.id, id), eq(forms.status, "active")),
-      columns: { id: true },
+      columns: { id: true, teamId: true },
     });
     if (!activeForm) {
       return reply.send({ success: true });
     }
 
-    const { respondentEmail } = (req.body as any) || {};
+    const { respondentEmail, respondentName } = (req.body as any) || {};
 
     if (!respondentEmail || !respondentEmail.includes("@")) {
       return reply.code(400).send({ success: false, error: "Valid respondent email required" });
     }
 
     const cleanEmail = respondentEmail.trim().toLowerCase();
+    await upsertFormViewRecord({
+      formId: id,
+      teamId: activeForm.teamId,
+      viewerKey: `google:${cleanEmail}`,
+      viewerEmail: cleanEmail,
+      viewerName: respondentName || null,
+      source: "google",
+      ip: req.ip,
+      userAgent: req.headers["user-agent"] ? String(req.headers["user-agent"]) : null,
+    }).catch(console.error);
+
     const redis = (app as any).redis;
     const viewKey = `form_view_google:${id}:${cleanEmail}`;
 

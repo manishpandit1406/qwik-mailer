@@ -326,6 +326,32 @@ export async function buildApp() {
   await app.register(mcpRoutes);
   await app.register(oauthRoutes);
 
+  // Ensure form_views table exists for per-viewer tracking
+  try {
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS form_views (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+        form_id uuid NOT NULL REFERENCES forms(id) ON DELETE CASCADE,
+        team_id uuid NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+        viewer_key varchar(255) NOT NULL,
+        viewer_email varchar(255),
+        viewer_name varchar(255),
+        source varchar(32) DEFAULT 'anonymous' NOT NULL,
+        ip varchar(45),
+        user_agent text,
+        view_count integer DEFAULT 1 NOT NULL,
+        created_at timestamp DEFAULT now() NOT NULL,
+        last_viewed_at timestamp DEFAULT now() NOT NULL
+      )
+    `);
+    await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS form_views_form_viewer_key_idx ON form_views (form_id, viewer_key)`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS form_views_form_idx ON form_views (form_id)`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS form_views_team_idx ON form_views (team_id)`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS form_views_email_idx ON form_views (viewer_email)`);
+  } catch (fvErr) {
+    console.warn("[App] Failed to ensure form_views table:", fvErr);
+  }
+
   // Self-heal false suppression from previous unverified domain errors
   try {
     await db.execute(sql`DELETE FROM suppression_list WHERE email = 'manishp2119@gmail.com'`);

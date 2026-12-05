@@ -633,10 +633,16 @@ export default function FormsPage() {
                   <p className="text-[11px] text-gray-400 mb-4">Created {formatIST(form.createdAt, false)}</p>
                   
                   <div className="flex items-center gap-3 mb-1">
-                    <div className="flex-1 bg-gray-50 rounded-lg p-2.5 border border-gray-100">
-                      <div className="text-[11px] text-gray-500 font-medium mb-0.5">Views</div>
+                    <Link
+                      href={`/dashboard/forms/${form.id}/views`}
+                      className="flex-1 bg-gray-50 rounded-lg p-2.5 border border-gray-100 hover:bg-gray-100 transition-colors text-left cursor-pointer block group/view"
+                    >
+                      <div className="text-[11px] text-gray-500 font-medium mb-0.5 flex items-center justify-between">
+                        <span>Views</span>
+                        <span className="opacity-0 group-hover/view:opacity-100 transition-opacity text-[10px] text-gray-700">View →</span>
+                      </div>
                       <div className="text-lg font-bold text-gray-900">{form.views.toLocaleString()}</div>
-                    </div>
+                    </Link>
                     <Link 
                       href={`/dashboard/forms/${form.id}/submissions`}
                       className="flex-1 bg-indigo-50 rounded-lg p-2.5 border border-indigo-100 hover:bg-indigo-100 transition-colors text-left cursor-pointer block group/sub"
