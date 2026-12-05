@@ -1035,7 +1035,7 @@ export async function sendInterviewInvitationEmail(params: {
     </p>
   `;
 
-  await getTransporter().sendMail({
+    await getTransporter().sendMail({
     from: `"Septet Labs" <hello@septetlabs.in>`,
     to: toEmail,
     replyTo: "contact@septetlabs.in",
@@ -1045,4 +1045,233 @@ export async function sendInterviewInvitationEmail(params: {
   });
 
   console.log(`[EmailService] Sent interview invitation email to ${toEmail}`);
+}
+
+export async function sendInterviewSlotAllocationEmail(params: {
+  toEmail: string;
+  candidateName?: string;
+  role?: string;
+  phone?: string;
+  linkedinFollowed?: string;
+  slotNumber: number;
+  allottedSlot: string;
+  interviewDate: string;
+  meetLink: string;
+  fromEmail?: string;
+  fromName?: string;
+  replyTo?: string;
+  bcc?: string;
+}): Promise<{ messageId?: string; accepted?: string[] }> {
+  const {
+    toEmail,
+    candidateName,
+    role,
+    phone,
+    linkedinFollowed,
+    allottedSlot,
+    interviewDate,
+    meetLink,
+    fromEmail = "hr@septetlabs.in",
+    fromName = "Septet Labs",
+    replyTo = "hr@septetlabs.in",
+    bcc = "manish@septetlabs.in",
+  } = params;
+
+  const cleanName = (candidateName || "Candidate").trim();
+  const cleanRole = role && role !== "Other" ? role.trim() : "Technical Intern";
+  const safeName = escapeHtml(cleanName);
+  const safeRole = escapeHtml(cleanRole);
+  const safeSlot = escapeHtml(allottedSlot);
+  const safeDate = escapeHtml(interviewDate);
+  const safeMeet = escapeHtml(meetLink);
+  const safePhone = phone ? escapeHtml(phone.trim()) : "";
+  const safeLinkedin = linkedinFollowed ? escapeHtml(linkedinFollowed.trim()) : "";
+  const safeReplyTo = escapeHtml(replyTo);
+
+  const phoneRow = safePhone
+    ? `<tr>
+                        <td width="128" class="label-col" style="padding:3px 0;color:#71717A;vertical-align:top;">Phone</td>
+                        <td style="padding:3px 0;color:#111111;">${safePhone}</td>
+                      </tr>`
+    : "";
+
+  const linkedinRow = safeLinkedin
+    ? `<tr>
+                        <td width="128" class="label-col" style="padding:3px 0;color:#71717A;vertical-align:top;">LinkedIn Follow</td>
+                        <td style="padding:3px 0;color:#111111;">${safeLinkedin}</td>
+                      </tr>`
+    : "";
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interview Slot Confirmed | Septet Labs</title>
+  <style>
+    @media only screen and (max-width: 600px) {
+      .outer-pad { padding: 18px 10px !important; }
+      .header-pad { padding: 20px 20px 16px 20px !important; }
+      .body-pad { padding: 22px 20px 20px 20px !important; }
+      .footer-pad { padding: 12px 20px !important; }
+      .label-col { width: 110px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background-color:#F7F7F5;font-family:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111111;-webkit-font-smoothing:antialiased;">
+  <span style="display:none;font-size:1px;color:#F7F7F5;max-height:0;max-width:0;opacity:0;overflow:hidden;">
+    Your Septet Labs interview slot is confirmed for ${safeDate} from ${safeSlot}.
+  </span>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="outer-pad" style="background-color:#F7F7F5;padding:36px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:580px;background-color:#FFFFFF;border:1px solid #E7E5E4;border-radius:10px;overflow:hidden;">
+
+          <!-- Minimal Header -->
+          <tr>
+            <td class="header-pad" style="padding:24px 32px 18px 32px;border-bottom:1px solid #F0EFED;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="vertical-align:middle;">
+                    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td style="vertical-align:middle;padding-right:10px;">
+                          <img src="https://septetlabs.in/septet-logo.png" alt="Septet Labs" width="24" height="24" style="display:block;border:0;outline:none;border-radius:4px;" />
+                        </td>
+                        <td style="vertical-align:middle;font-size:15px;font-weight:600;letter-spacing:-0.2px;color:#111111;">
+                          Septet Labs
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  <td align="right" style="vertical-align:middle;">
+                    <span style="display:inline-block;padding:4px 10px;background-color:#F4F4F2;border:1px solid #E7E5E4;border-radius:999px;font-size:11px;font-weight:600;color:#444444;letter-spacing:0.3px;">
+                      SLOT CONFIRMED
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Main Body -->
+          <tr>
+            <td class="body-pad" style="padding:28px 32px 24px 32px;font-size:14.5px;line-height:1.65;color:#27272A;">
+              <p style="margin:0 0 16px 0;font-size:15px;color:#111111;">
+                Hi <strong>${safeName}</strong>,
+              </p>
+
+              <p style="margin:0 0 18px 0;">
+                Thank you for checking in. Your 1-on-1 interview for the <strong>${safeRole} (Remote Intern)</strong> position at <strong>Septet Labs</strong> has been scheduled for <strong>${safeDate}</strong> during the time slot below.
+              </p>
+
+              <!-- Interview Slot Card -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px 0;background-color:#FAFAF9;border:1px solid #E7E5E4;border-radius:8px;">
+                <tr>
+                  <td style="padding:16px 18px;">
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.6px;color:#71717A;margin-bottom:10px;">
+                      Your 1-on-1 Interview Details
+                    </div>
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="font-size:13.5px;line-height:1.6;">
+                      <tr>
+                        <td width="128" class="label-col" style="padding:3px 0;color:#71717A;vertical-align:top;">Candidate</td>
+                        <td style="padding:3px 0;color:#111111;font-weight:500;">${safeName}</td>
+                      </tr>
+                      <tr>
+                        <td width="128" class="label-col" style="padding:3px 0;color:#71717A;vertical-align:top;">Role</td>
+                        <td style="padding:3px 0;color:#111111;">${safeRole} (Remote)</td>
+                      </tr>
+                      ${phoneRow}
+                      ${linkedinRow}
+                      <tr>
+                        <td width="128" class="label-col" style="padding:6px 0 3px 0;color:#71717A;vertical-align:top;border-top:1px solid #ECEAE7;">Date</td>
+                        <td style="padding:6px 0 3px 0;color:#111111;font-weight:600;border-top:1px solid #ECEAE7;">${safeDate}</td>
+                      </tr>
+                      <tr>
+                        <td width="128" class="label-col" style="padding:3px 0;color:#71717A;vertical-align:top;">Time Slot</td>
+                        <td style="padding:3px 0;color:#111111;font-weight:700;">${safeSlot}</td>
+                      </tr>
+                      <tr>
+                        <td width="128" class="label-col" style="padding:3px 0;color:#71717A;vertical-align:top;">Mode</td>
+                        <td style="padding:3px 0;color:#111111;">Online Video Call (Google Meet)</td>
+                      </tr>
+                      <tr>
+                        <td width="128" class="label-col" style="padding:3px 0;color:#71717A;vertical-align:top;">Meeting Link</td>
+                        <td style="padding:3px 0;color:#111111;word-break:break-all;">
+                          <a href="${safeMeet}" target="_blank" style="color:#111111;font-weight:500;text-decoration:underline;">${safeMeet}</a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Minimal CTA -->
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px 0;">
+                <tr>
+                  <td>
+                    <a href="${safeMeet}" target="_blank" style="display:inline-block;padding:10px 20px;background-color:#111111;color:#FFFFFF;font-size:13.5px;font-weight:600;text-decoration:none;border-radius:6px;">
+                      Join 1-on-1 Interview Meet &rarr;
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0 0 12px 0;font-size:13.5px;color:#3F3F46;">
+                Please join the meeting link <strong>2&ndash;3 minutes before your allotted slot (${safeSlot})</strong> with a working microphone/camera, stable internet connection, and a copy of your resume ready.
+              </p>
+
+              <p style="margin:0 0 22px 0;font-size:13.5px;color:#3F3F46;">
+                If you have any urgent issues joining your slot, reply directly to this email (<a href="mailto:${safeReplyTo}" style="color:#111111;text-decoration:underline;">${safeReplyTo}</a>).
+              </p>
+
+              <p style="margin:0;font-size:14px;color:#111111;">
+                Best regards,<br />
+                <strong>HR &amp; Hiring Team</strong><br />
+                <span style="color:#71717A;font-size:13px;">Septet Labs &bull; ${safeReplyTo}</span>
+              </p>
+            </td>
+          </tr>
+
+          <!-- Minimal Footer -->
+          <tr>
+            <td class="footer-pad" style="padding:14px 32px;background-color:#FAFAF9;border-top:1px solid #F0EFED;font-size:11.5px;color:#71717A;">
+              Septet Labs &bull; <a href="https://septetlabs.in" style="color:#52525B;text-decoration:none;">septetlabs.in</a>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = `Hi ${cleanName},
+
+Thank you for checking in. Your 1-on-1 interview for the ${cleanRole} (Remote Intern) position at Septet Labs has been scheduled:
+
+- Date: ${interviewDate}
+- Time Slot: ${allottedSlot}
+- Mode: Online Video Call (Google Meet)
+- Meeting Link: ${meetLink}
+
+Please join 2-3 minutes before your allotted slot (${allottedSlot}) with a working microphone/camera and a copy of your resume ready.
+
+Best regards,
+HR & Hiring Team
+Septet Labs | ${replyTo} | https://septetlabs.in`;
+
+  const info = await getTransporter().sendMail({
+    from: `"${fromName}" <${fromEmail}>`,
+    to: toEmail,
+    replyTo,
+    bcc: bcc || undefined,
+    subject: `Your Interview Slot (${allottedSlot}) – ${cleanRole} | Septet Labs`,
+    html,
+    text,
+  });
+
+  console.log(`[EmailService] Sent allotted interview slot (${allottedSlot}) to ${toEmail} (${info.messageId})`);
+  return { messageId: info.messageId, accepted: info.accepted as string[] | undefined };
 }

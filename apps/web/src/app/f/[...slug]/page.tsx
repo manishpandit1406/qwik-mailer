@@ -232,6 +232,7 @@ export default function HostedFormPage() {
 
   const [form, setForm] = useState<any>(null);
   const [formData, setFormData] = useState<Record<string, any>>({});
+  const [submissionMeta, setSubmissionMeta] = useState<any>(null);
   const [showClearModal, setShowClearModal] = useState(false);
   const fontInjectedRef = useRef<string | null>(null);
 
@@ -675,12 +676,16 @@ export default function HostedFormPage() {
       });
       const json = await res.json();
       if (json.success) {
+        setSubmissionMeta(json.submissionMeta || null);
         setSuccess(true);
         if (typeof window !== "undefined") {
           sessionStorage.removeItem(`qm_form_session_${id}`);
           localStorage.removeItem(`qm_form_draft_${id}`);
         }
       } else {
+        if (json.existingSubmissionMeta) {
+          setSubmissionMeta(json.existingSubmissionMeta);
+        }
         setError(json.error || "Failed to submit form");
       }
     } catch {
@@ -831,13 +836,13 @@ export default function HostedFormPage() {
   if (success) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4" style={{ ...bgStyle, fontFamily }}>
-        <div className="bg-white p-10 rounded-3xl shadow-xl border border-gray-100 max-w-md w-full text-center animate-fade-up">
-          <div className="relative w-20 h-20 mx-auto mb-6">
+        <div className={`bg-white p-7 sm:p-10 rounded-3xl shadow-xl border border-gray-100 ${submissionMeta?.allottedSlot ? "max-w-lg" : "max-w-md"} w-full text-center animate-fade-up`}>
+          <div className="relative w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-5 sm:mb-6">
             <div
-              className="w-20 h-20 rounded-full flex items-center justify-center"
+              className="w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center"
               style={{ backgroundColor: `${accentColor}18` }}
             >
-              <CheckCircle2 size={40} style={{ color: accentColor }} />
+              <CheckCircle2 size={36} style={{ color: accentColor }} />
             </div>
             <div
               className="absolute inset-0 rounded-full animate-ping opacity-20"
@@ -847,10 +852,60 @@ export default function HostedFormPage() {
           <h2 className="text-2xl font-bold text-gray-900 mb-2">
             {settings?.successTitle || "You're all set!"}
           </h2>
-          <p className="text-gray-500">
+          <p className="text-sm sm:text-base text-gray-500 leading-relaxed">
             {settings?.successMessage || "Thank you for your submission."}
           </p>
-          {respondent?.email && (
+
+          {submissionMeta?.allottedSlot && (
+            <div className="mt-6 text-left bg-[#FAFAF9] border border-stone-200 rounded-2xl p-4 sm:p-5 space-y-3">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                Your 1-on-1 Interview Schedule
+              </div>
+              <div className="space-y-2 text-sm">
+                {submissionMeta.interviewDate && (
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-stone-500">Date</span>
+                    <span className="font-semibold text-stone-900 text-right">{submissionMeta.interviewDate}</span>
+                  </div>
+                )}
+                <div className="flex items-start justify-between gap-3 pt-2 border-t border-stone-200/70">
+                  <span className="text-stone-500">Time Slot</span>
+                  <span className="font-bold text-stone-900 text-right">{submissionMeta.allottedSlot}</span>
+                </div>
+                {submissionMeta.meetLink && (
+                  <div className="flex items-start justify-between gap-3 pt-2 border-t border-stone-200/70">
+                    <span className="text-stone-500 shrink-0">Meet Link</span>
+                    <a
+                      href={submissionMeta.meetLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-stone-900 underline break-all text-right"
+                    >
+                      {submissionMeta.meetLink}
+                    </a>
+                  </div>
+                )}
+              </div>
+              {submissionMeta.meetLink && (
+                <a
+                  href={submissionMeta.meetLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-stone-900 hover:bg-stone-800 px-4 py-2.5 text-sm font-semibold text-white transition-colors"
+                >
+                  Join 1-on-1 Interview Meet
+                  <ExternalLink size={14} />
+                </a>
+              )}
+              {submissionMeta.registeredEmail && (
+                <p className="text-xs text-stone-500 text-center pt-1">
+                  Confirmation email sent to <strong className="text-stone-700">{submissionMeta.registeredEmail}</strong>
+                </p>
+              )}
+            </div>
+          )}
+
+          {respondent?.email && !submissionMeta?.registeredEmail && (
             <p className="text-xs text-gray-400 mt-3">
               Submitted as <span className="font-semibold text-gray-600">{respondent.email}</span>
             </p>
@@ -860,7 +915,7 @@ export default function HostedFormPage() {
               href="https://septetlabs.in"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-block mt-8 text-xs text-gray-400 hover:text-black transition-colors"
+              className="inline-block mt-7 text-xs text-gray-400 hover:text-black transition-colors"
             >
               Created by <b>Septet Labs</b>
             </a>
@@ -869,7 +924,7 @@ export default function HostedFormPage() {
               href={`${FORMS_URL}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-block mt-8 text-xs text-gray-300 hover:text-gray-500 transition-colors"
+              className="inline-block mt-7 text-xs text-gray-300 hover:text-gray-500 transition-colors"
             >
               Powered by <b>QwikForms</b>
             </a>
@@ -1003,6 +1058,34 @@ export default function HostedFormPage() {
                     ? "You have already submitted a response to this form. Only 1 response is permitted per respondent."
                     : "This form is no longer accepting responses.")}
               </p>
+              {form.alreadySubmitted && form.existingSubmissionMeta?.allottedSlot && (
+                <div className="mt-5 max-w-md mx-auto text-left bg-white border border-stone-200 rounded-2xl p-4 space-y-2 text-sm">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                    Your Allotted Interview Slot
+                  </div>
+                  {form.existingSubmissionMeta.interviewDate && (
+                    <div className="flex justify-between gap-3">
+                      <span className="text-stone-500">Date</span>
+                      <span className="font-semibold text-stone-900 text-right">{form.existingSubmissionMeta.interviewDate}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between gap-3 pt-1.5 border-t border-stone-100">
+                    <span className="text-stone-500">Time Slot</span>
+                    <span className="font-bold text-stone-900 text-right">{form.existingSubmissionMeta.allottedSlot}</span>
+                  </div>
+                  {form.existingSubmissionMeta.meetLink && (
+                    <a
+                      href={form.existingSubmissionMeta.meetLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-stone-900 hover:bg-stone-800 px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors"
+                    >
+                      Join 1-on-1 Interview Meet
+                      <ExternalLink size={14} />
+                    </a>
+                  )}
+                </div>
+              )}
               {!form.alreadySubmitted && (
                 <p className="text-xs text-gray-400 mt-3">
                   Try contacting the owner of the form if you think this is a mistake.

@@ -8,7 +8,15 @@ import {
   isSeptetLabsForm,
   sendFormSubmissionConfirmationEmail,
   sendFormSubmissionAdminNotification,
+  sendInterviewSlotAllocationEmail,
 } from "../services/email.service.js";
+import {
+  extractSubmissionMeta,
+  findDuplicateSubmissionRow,
+  reserveSequentialSlotInTx,
+  type SequentialInterviewConfig,
+  type SubmissionSlotMeta,
+} from "../services/interview-slot.service.js";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -454,19 +462,18 @@ export async function formRoutes(app: FastifyInstance) {
       // Check if Limit 1 response per respondent is enabled
       if (formSettings.limitOneResponse && respondentEmail) {
         const cleanEmail = respondentEmail.trim().toLowerCase();
-        const existingSub = await db.query.formSubmissions.findFirst({
-          where: and(
-            eq(formSubmissions.formId, id),
-            sql`(${formSubmissions.data}->>'Verified Google Email' ILIKE ${cleanEmail} OR ${formSubmissions.data}->>'email' ILIKE ${cleanEmail} OR ${formSubmissions.data}->>'Email' ILIKE ${cleanEmail})`
-          ),
-        });
+        const existingSub = await findDuplicateSubmissionRow(db, id, [cleanEmail]);
         if (existingSub) {
+          const existingMeta = extractSubmissionMeta(existingSub.data, cleanEmail);
           return reply.send({
             success: true,
             data: {
               ...form,
               alreadySubmitted: true,
-              closedMessage: "You have already responded to this form. Only 1 response is allowed per respondent.",
+              existingSubmissionMeta: existingMeta,
+              closedMessage: existingMeta
+                ? `You have already checked in! Your allotted slot is ${existingMeta.allottedSlot}.`
+                : "You have already responded to this form. Only 1 response is allowed per respondent.",
             }
           });
         }
@@ -663,17 +670,20 @@ export async function formRoutes(app: FastifyInstance) {
     // 2. Schema field whose label contains "email"
     // 3. Any data key containing "email"
     // 4. Fallback to verified Google Email
-    const emailSchemaField = schema.find((f: any) => f.type === "email") 
+    const emailSchemaField = schema.find((f: any) => f.type === "email")
       || schema.find((f: any) => f.label?.toLowerCase().includes("email"));
     
     let emailValue: string | undefined = emailSchemaField
-      ? findByField([emailSchemaField.name])
+      ? findByField([emailSchemaField.label, emailSchemaField.name].filter(Boolean))
       : undefined;
 
     if (!emailValue) {
-      // Scan all data keys for anything containing "email"
+      // Scan submitted data keys for email fields, keeping Verified Google Email as last fallback
       for (const [k, v] of Object.entries(data)) {
-        if (k.toLowerCase().includes("email") && v) { emailValue = String(v); break; }
+        if (k !== "Verified Google Email" && k.toLowerCase().includes("email") && v) {
+          emailValue = String(v);
+          break;
+        }
       }
     }
 
@@ -681,22 +691,23 @@ export async function formRoutes(app: FastifyInstance) {
       emailValue = verifiedEmail;
     }
 
-    // Check Limit 1 response per respondent
-    if (settings.limitOneResponse) {
-      const checkEmail = (verifiedEmail || emailValue || "").trim().toLowerCase();
-      if (checkEmail) {
-        const existingSub = await db.query.formSubmissions.findFirst({
-          where: and(
-            eq(formSubmissions.formId, form.id),
-            sql`(${formSubmissions.data}->>'Verified Google Email' ILIKE ${checkEmail} OR ${formSubmissions.data}->>'email' ILIKE ${checkEmail} OR ${formSubmissions.data}->>'Email' ILIKE ${checkEmail})`
-          ),
+    const cleanRegisteredEmail = emailValue ? emailValue.trim().toLowerCase() : undefined;
+    const scheduleCfg = (settings?.sequentialInterviewSchedule || null) as SequentialInterviewConfig | null;
+    const enforceSingleResponse = !!(settings.limitOneResponse || scheduleCfg?.enabled);
+
+    // Pre-check duplicate before creating/updating contacts
+    if (enforceSingleResponse) {
+      const candidateEmails = [verifiedEmail, cleanRegisteredEmail].filter(Boolean) as string[];
+      const preExisting = await findDuplicateSubmissionRow(db, form.id, candidateEmails);
+      if (preExisting) {
+        const existingMeta = extractSubmissionMeta(preExisting.data, cleanRegisteredEmail || verifiedEmail);
+        return reply.code(400).send({
+          success: false,
+          existingSubmissionMeta: existingMeta,
+          error: existingMeta
+            ? `You have already checked in! Your allotted slot is ${existingMeta.allottedSlot} (Meet: ${existingMeta.meetLink}). Please check your email.`
+            : "You have already submitted a response to this form. Only 1 response is allowed per respondent.",
         });
-        if (existingSub) {
-          return reply.code(400).send({
-            success: false,
-            error: "You have already submitted a response to this form. Only 1 response is allowed per respondent.",
-          });
-        }
       }
     }
 
@@ -797,18 +808,60 @@ export async function formRoutes(app: FastifyInstance) {
       }
     }
 
-    // Store submission
-    await db.insert(formSubmissions).values({
-      formId: form.id,
-      teamId: form.teamId,
-      contactId,
-      data,
-      ip: req.ip,
-      userAgent: req.headers["user-agent"],
+    // Store submission atomically (with row lock & sequential slot allocation when enabled)
+    let submissionMeta: SubmissionSlotMeta | null = null;
+    const submissionData: Record<string, any> = { ...data };
+
+    const txOutcome = await db.transaction(async (tx) => {
+      if (scheduleCfg?.enabled || enforceSingleResponse) {
+        await tx.execute(sql`SELECT id FROM forms WHERE id = ${form.id} FOR UPDATE`);
+      }
+
+      if (enforceSingleResponse) {
+        const candidateEmails = [verifiedEmail, cleanRegisteredEmail].filter(Boolean) as string[];
+        const dupRow = await findDuplicateSubmissionRow(tx, form.id, candidateEmails);
+        if (dupRow) {
+          return {
+            duplicate: true as const,
+            existingMeta: extractSubmissionMeta(dupRow.data, cleanRegisteredEmail || verifiedEmail),
+          };
+        }
+      }
+
+      if (scheduleCfg?.enabled) {
+        const reserved = await reserveSequentialSlotInTx(tx, form.id, scheduleCfg);
+        submissionData["Slot Number"] = reserved.slotNumber;
+        submissionData["Allotted Time Slot"] = reserved.allottedSlot;
+        submissionData["Interview Date"] = reserved.interviewDate;
+        submissionData["Interview Meet Link"] = reserved.meetLink;
+        submissionMeta = {
+          ...reserved,
+          registeredEmail: cleanRegisteredEmail || verifiedEmail,
+        };
+      }
+
+      await tx.insert(formSubmissions).values({
+        formId: form.id,
+        teamId: form.teamId,
+        contactId,
+        data: submissionData,
+        ip: req.ip,
+        userAgent: req.headers["user-agent"],
+      });
+
+      await tx.execute(sql`UPDATE forms SET submissions = submissions + 1 WHERE id = ${form.id}`);
+      return { duplicate: false as const };
     });
 
-    // Increment submissions count
-    await db.execute(sql`UPDATE forms SET submissions = submissions + 1 WHERE id = ${form.id}`);
+    if (txOutcome.duplicate) {
+      return reply.code(400).send({
+        success: false,
+        existingSubmissionMeta: txOutcome.existingMeta,
+        error: txOutcome.existingMeta
+          ? `You have already checked in! Your allotted slot is ${txOutcome.existingMeta.allottedSlot} (Meet: ${txOutcome.existingMeta.meetLink}). Please check your email.`
+          : "You have already submitted a response to this form. Only 1 response is allowed per respondent.",
+      });
+    }
 
     // If Google login was used, view is bound to Google ID permanently. For IP-based view, clear cache.
     const redis = (app as any).redis;
@@ -821,8 +874,39 @@ export async function formRoutes(app: FastifyInstance) {
     const isSeptet = isSeptetLabsForm({ id: form.id, name: form.name }, hostHeader);
     const applicantName = [firstNameVal, lastNameVal].filter(Boolean).join(" ") || firstNameVal || undefined;
 
-    // Send confirmation email to respondent (applicant) unless explicitly disabled
-    if (emailValue) {
+    // Sequential 1-on-1 interview slot allocation email
+    if (scheduleCfg?.enabled && submissionMeta && emailValue) {
+      const slotMeta = submissionMeta as SubmissionSlotMeta;
+      const roleVal =
+        findByField(["Role Applying For", "role"]) ||
+        (submissionData["Role Applying For"] ? String(submissionData["Role Applying For"]) : undefined);
+      const linkedinVal =
+        findByField(["Have you followed Septet Labs on LinkedIn?", "linkedin_follow"]) ||
+        (submissionData["Have you followed Septet Labs on LinkedIn?"]
+          ? String(submissionData["Have you followed Septet Labs on LinkedIn?"])
+          : undefined);
+
+      try {
+        await sendInterviewSlotAllocationEmail({
+          toEmail: emailValue.trim(),
+          candidateName: applicantName,
+          role: roleVal,
+          phone: phoneVal,
+          linkedinFollowed: linkedinVal,
+          slotNumber: slotMeta.slotNumber,
+          allottedSlot: slotMeta.allottedSlot,
+          interviewDate: slotMeta.interviewDate,
+          meetLink: slotMeta.meetLink,
+          fromEmail: scheduleCfg.fromEmail || "hr@septetlabs.in",
+          fromName: scheduleCfg.fromName || "Septet Labs",
+          replyTo: scheduleCfg.replyTo || "hr@septetlabs.in",
+          bcc: scheduleCfg.bcc ?? "manish@septetlabs.in",
+        });
+      } catch (err) {
+        console.error(`[Forms] Failed to send interview slot email to ${emailValue}:`, err);
+      }
+    } else if (emailValue) {
+      // Standard form confirmation email unless explicitly disabled
       const shouldSend = settings.sendConfirmationEmail !== false;
       if (shouldSend) {
         sendFormSubmissionConfirmationEmail({
@@ -831,7 +915,7 @@ export async function formRoutes(app: FastifyInstance) {
           formName: form.name,
           formId: form.id,
           isSeptet,
-          data,
+          data: submissionData,
           schema,
           customSubject: settings.confirmationSubject,
           customBody: settings.confirmationBody,
@@ -918,6 +1002,10 @@ export async function formRoutes(app: FastifyInstance) {
       }).catch(err => console.error("Webhook failed:", err));
     }
 
-    return reply.send({ success: true, message: "Form submitted successfully" });
+    return reply.send({
+      success: true,
+      message: "Form submitted successfully",
+      submissionMeta,
+    });
   });
 }
