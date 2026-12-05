@@ -47,6 +47,17 @@ export function middleware(request: NextRequest) {
     ) {
       return NextResponse.redirect(new URL("/video-editor", "https://apply.septetlabs.in"));
     }
+
+    // Redirect Interview Lobby Check-In form to septetlabs.in (skip iframe preview thumbnails)
+    if (
+      request.nextUrl.searchParams.get("preview") !== "true" &&
+      (pathname === "/check-in" ||
+        pathname === "/interview-checkin" ||
+        pathname.includes("ca8c554b-aeaa-45dd-a618-8377f256b137") ||
+        pathname.includes("interview-lobby-check-in"))
+    ) {
+      return NextResponse.redirect(new URL("/check-in", "https://septetlabs.in"));
+    }
   }
 
   const isInboxSubdomain =
@@ -123,6 +134,18 @@ export function middleware(request: NextRequest) {
     }
   }
 
+  // Redirect Interview Lobby Check-In form URLs on main qwikmailer.in domains to septetlabs.in
+  if (
+    !isFormsSubdomain &&
+    host.includes("qwikmailer.in") &&
+    !host.startsWith("septet.") &&
+    request.nextUrl.searchParams.get("preview") !== "true" &&
+    (request.nextUrl.pathname.includes("ca8c554b-aeaa-45dd-a618-8377f256b137") ||
+      request.nextUrl.pathname.includes("interview-lobby-check-in"))
+  ) {
+    return NextResponse.redirect(new URL("/check-in", "https://septetlabs.in"));
+  }
+
   // Apply subdomain -> routes to the Internship Application form with clean named slug in URL
   const isApplySubdomain =
     host === "apply.septetlabs.in" ||
@@ -138,6 +161,22 @@ export function middleware(request: NextRequest) {
 
     const videoEditorSlug = "video-editor-hiring-application-part-time-per-video";
     const videoEditorId = "d1ee67b9-b983-4122-9367-b6b5cb5f56a3";
+
+    const checkinSlug = "interview-lobby-check-in-6-dec-1-00-pm-ist";
+    const checkinId = "ca8c554b-aeaa-45dd-a618-8377f256b137";
+
+    // Route Interview Lobby Check-In URLs
+    if (
+      pathname === "/check-in" ||
+      pathname === "/interview-checkin" ||
+      pathname === "/interview-lobby" ||
+      pathname.includes("interview-lobby-check-in") ||
+      pathname.includes(checkinId)
+    ) {
+      const rewriteUrl = request.nextUrl.clone();
+      rewriteUrl.pathname = `/f/${checkinSlug}/${checkinId}`;
+      return NextResponse.rewrite(rewriteUrl);
+    }
 
     // Route Video Editor application URLs
     if (
@@ -192,6 +231,22 @@ export function middleware(request: NextRequest) {
 
     const videoEditorSlug = "video-editor-hiring-application-part-time-per-video";
     const videoEditorId = "d1ee67b9-b983-4122-9367-b6b5cb5f56a3";
+
+    const checkinSlug = "interview-lobby-check-in-6-dec-1-00-pm-ist";
+    const checkinId = "ca8c554b-aeaa-45dd-a618-8377f256b137";
+
+    // Interview Lobby Check-In URLs on septetlabs.in
+    if (
+      pathname === "/check-in" ||
+      pathname === "/interview-checkin" ||
+      pathname === "/interview-lobby" ||
+      pathname.includes("interview-lobby-check-in") ||
+      pathname.includes(checkinId)
+    ) {
+      const rewriteUrl = request.nextUrl.clone();
+      rewriteUrl.pathname = `/f/${checkinSlug}/${checkinId}`;
+      return NextResponse.rewrite(rewriteUrl);
+    }
 
     // Video editor URLs on main domain
     if (

@@ -821,9 +821,9 @@ export async function formRoutes(app: FastifyInstance) {
     const isSeptet = isSeptetLabsForm({ id: form.id, name: form.name }, hostHeader);
     const applicantName = [firstNameVal, lastNameVal].filter(Boolean).join(" ") || firstNameVal || undefined;
 
-    // Send confirmation email to respondent (applicant)
+    // Send confirmation email to respondent (applicant) unless explicitly disabled
     if (emailValue) {
-      const shouldSend = settings.sendConfirmationEmail !== false || isSeptet;
+      const shouldSend = settings.sendConfirmationEmail !== false;
       if (shouldSend) {
         sendFormSubmissionConfirmationEmail({
           toEmail: emailValue,
