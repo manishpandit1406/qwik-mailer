@@ -1074,7 +1074,7 @@ export async function sendInterviewSlotAllocationEmail(params: {
     fromEmail = "hr@septetlabs.in",
     fromName = "Septet Labs",
     replyTo = "hr@septetlabs.in",
-    bcc = "manish@septetlabs.in",
+    bcc = "",
   } = params;
 
   const cleanName = (candidateName || "Candidate").trim();

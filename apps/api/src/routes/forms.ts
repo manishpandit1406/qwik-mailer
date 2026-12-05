@@ -900,7 +900,7 @@ export async function formRoutes(app: FastifyInstance) {
           fromEmail: scheduleCfg.fromEmail || "hr@septetlabs.in",
           fromName: scheduleCfg.fromName || "Septet Labs",
           replyTo: scheduleCfg.replyTo || "hr@septetlabs.in",
-          bcc: scheduleCfg.bcc ?? "manish@septetlabs.in",
+          bcc: scheduleCfg.bcc || undefined,
         });
       } catch (err) {
         console.error(`[Forms] Failed to send interview slot email to ${emailValue}:`, err);
