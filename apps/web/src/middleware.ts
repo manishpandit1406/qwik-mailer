@@ -48,15 +48,16 @@ export function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL("/video-editor", "https://apply.septetlabs.in"));
     }
 
-    // Redirect Interview Lobby Check-In form to septetlabs.in (skip iframe preview thumbnails)
+    // Redirect Interview Lobby Check-In form to septetlabs.in/interview-check-in (skip iframe preview thumbnails)
     if (
       request.nextUrl.searchParams.get("preview") !== "true" &&
       (pathname === "/check-in" ||
+        pathname === "/interview-check-in" ||
         pathname === "/interview-checkin" ||
         pathname.includes("ca8c554b-aeaa-45dd-a618-8377f256b137") ||
         pathname.includes("interview-lobby-check-in"))
     ) {
-      return NextResponse.redirect(new URL("/check-in", "https://septetlabs.in"));
+      return NextResponse.redirect(new URL("/interview-check-in", "https://septetlabs.in"));
     }
   }
 
@@ -134,7 +135,7 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // Redirect Interview Lobby Check-In form URLs on main qwikmailer.in domains to septetlabs.in
+  // Redirect Interview Lobby Check-In form URLs on main qwikmailer.in domains to septetlabs.in/interview-check-in
   if (
     !isFormsSubdomain &&
     host.includes("qwikmailer.in") &&
@@ -143,7 +144,7 @@ export function middleware(request: NextRequest) {
     (request.nextUrl.pathname.includes("ca8c554b-aeaa-45dd-a618-8377f256b137") ||
       request.nextUrl.pathname.includes("interview-lobby-check-in"))
   ) {
-    return NextResponse.redirect(new URL("/check-in", "https://septetlabs.in"));
+    return NextResponse.redirect(new URL("/interview-check-in", "https://septetlabs.in"));
   }
 
   // Apply subdomain -> routes to the Internship Application form with clean named slug in URL
@@ -166,8 +167,12 @@ export function middleware(request: NextRequest) {
     const checkinId = "ca8c554b-aeaa-45dd-a618-8377f256b137";
 
     // Route Interview Lobby Check-In URLs
+    if (pathname === "/check-in") {
+      return NextResponse.redirect(new URL("/interview-check-in", "https://septetlabs.in"));
+    }
+
     if (
-      pathname === "/check-in" ||
+      pathname === "/interview-check-in" ||
       pathname === "/interview-checkin" ||
       pathname === "/interview-lobby" ||
       pathname.includes("interview-lobby-check-in") ||
@@ -236,8 +241,14 @@ export function middleware(request: NextRequest) {
     const checkinId = "ca8c554b-aeaa-45dd-a618-8377f256b137";
 
     // Interview Lobby Check-In URLs on septetlabs.in
+    if (pathname === "/check-in") {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = "/interview-check-in";
+      return NextResponse.redirect(redirectUrl);
+    }
+
     if (
-      pathname === "/check-in" ||
+      pathname === "/interview-check-in" ||
       pathname === "/interview-checkin" ||
       pathname === "/interview-lobby" ||
       pathname.includes("interview-lobby-check-in") ||
