@@ -9,7 +9,13 @@ import {
   sendFormSubmissionConfirmationEmail,
   sendFormSubmissionAdminNotification,
   sendInterviewSlotAllocationEmail,
+  sendCheckinInactiveReportEmail,
 } from "../services/email.service.js";
+import {
+  buildCheckinReportArtifacts,
+  DEFAULT_CHECKIN_REPORT_EMAIL,
+  isCheckinForm,
+} from "../services/checkin-report.service.js";
 import {
   extractSubmissionMeta,
   findDuplicateSubmissionRow,
@@ -152,6 +158,54 @@ async function verifyGoogleIdToken(token: string): Promise<{ email: string; name
   }
 }
 
+async function maybeTriggerCheckinInactiveReport(previousForm: any, updatedForm: any) {
+  if (!previousForm || !updatedForm) return null;
+  if (previousForm.status === "inactive" || updatedForm.status !== "inactive") return null;
+
+  const settings = (updatedForm.settings || {}) as Record<string, any>;
+  if (!isCheckinForm({ id: updatedForm.id, name: updatedForm.name, settings })) {
+    return null;
+  }
+
+  const targetEmail =
+    (settings?.checkinExportEmail && String(settings.checkinExportEmail).trim()) ||
+    DEFAULT_CHECKIN_REPORT_EMAIL;
+  const scheduleCfg = (settings?.sequentialInterviewSchedule || {}) as SequentialInterviewConfig;
+
+  try {
+    const artifacts = await buildCheckinReportArtifacts({
+      id: updatedForm.id,
+      name: updatedForm.name,
+      schema: updatedForm.schema,
+    });
+
+    await sendCheckinInactiveReportEmail({
+      toEmail: targetEmail,
+      formName: artifacts.formName,
+      formId: artifacts.formId,
+      closedAtIst: artifacts.closedAtIst,
+      rows: artifacts.rows,
+      excelBuffer: artifacts.excelBuffer,
+      excelFilename: artifacts.excelFilename,
+      pdfBuffer: artifacts.pdfBuffer,
+      pdfFilename: artifacts.pdfFilename,
+      fromEmail: scheduleCfg.fromEmail || "hr@septetlabs.in",
+      fromName: scheduleCfg.fromName || "Septet Labs",
+      replyTo: scheduleCfg.replyTo || "hr@septetlabs.in",
+    });
+
+    return { triggered: true, sent: true, toEmail: targetEmail, count: artifacts.rows.length };
+  } catch (err: any) {
+    console.error(`[Forms] Failed to send check-in inactive report to ${targetEmail}:`, err);
+    return {
+      triggered: true,
+      sent: false,
+      toEmail: targetEmail,
+      error: err?.message || "Failed to send check-in report",
+    };
+  }
+}
+
 export async function formRoutes(app: FastifyInstance) {
   const formSchema = z.object({
     name: z.string().min(1).max(255),
@@ -225,8 +279,14 @@ export async function formRoutes(app: FastifyInstance) {
       .set(updateData)
       .where(eq(forms.id, id))
       .returning();
-      
-    return reply.send({ success: true, data: updatedForm });
+
+    const checkinReport = await maybeTriggerCheckinInactiveReport(form, updatedForm);
+
+    return reply.send({
+      success: true,
+      data: updatedForm,
+      ...(checkinReport ? { checkinReport } : {}),
+    });
   });
 
   // PATCH /v1/forms/:id/status
@@ -250,7 +310,13 @@ export async function formRoutes(app: FastifyInstance) {
       .where(eq(forms.id, id))
       .returning();
 
-    return reply.send({ success: true, data: updated });
+    const checkinReport = await maybeTriggerCheckinInactiveReport(form, updated);
+
+    return reply.send({
+      success: true,
+      data: updated,
+      ...(checkinReport ? { checkinReport } : {}),
+    });
   });
 
   // PATCH /v1/forms/:id/notifications

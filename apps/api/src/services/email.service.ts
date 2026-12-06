@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import type { CheckinCandidateRow } from "./checkin-report.service.js";
 
 // ─── Transporter (Singleton) ──────────────────────────────────────────────────
 
@@ -1274,4 +1275,144 @@ Septet Labs | ${replyTo} | https://septetlabs.in`;
 
   console.log(`[EmailService] Sent allotted interview slot (${allottedSlot}) to ${toEmail} (${info.messageId})`);
   return { messageId: info.messageId, accepted: info.accepted as string[] | undefined };
+}
+
+// ─── Send Check-In Closed Excel + PDF Summary Report ───────────────────────────
+
+export async function sendCheckinInactiveReportEmail(params: {
+  toEmail: string;
+  formName: string;
+  formId: string;
+  closedAtIst: string;
+  rows: CheckinCandidateRow[];
+  excelBuffer: Buffer;
+  excelFilename: string;
+  pdfBuffer: Buffer;
+  pdfFilename: string;
+  fromEmail?: string;
+  fromName?: string;
+  replyTo?: string;
+}): Promise<{ messageId?: string }> {
+  const {
+    toEmail,
+    formName,
+    closedAtIst,
+    rows,
+    excelBuffer,
+    excelFilename,
+    pdfBuffer,
+    pdfFilename,
+    fromEmail = "hr@septetlabs.in",
+    fromName = "Septet Labs",
+    replyTo = "hr@septetlabs.in",
+  } = params;
+
+  const safeFormName = escapeHtml(formName);
+  const safeClosedAt = escapeHtml(closedAtIst);
+  const total = rows.length;
+
+  const tableRowsHtml =
+    total === 0
+      ? `<tr>
+          <td colspan="5" style="padding:14px 12px;text-align:center;color:#64748b;font-size:13px;">
+            No candidates checked in before the form was closed.
+          </td>
+        </tr>`
+      : rows
+          .map(
+            (r, idx) => `
+        <tr style="background-color:${idx % 2 === 1 ? "#f8fafc" : "#ffffff"};">
+          <td style="padding:9px 10px;border-bottom:1px solid #e2e8f0;font-size:12.5px;font-weight:700;color:#175bf2;white-space:nowrap;">
+            ${r.slotNumber ? `#${r.slotNumber}` : "-"}
+          </td>
+          <td style="padding:9px 10px;border-bottom:1px solid #e2e8f0;font-size:12.5px;font-weight:600;color:#0f172a;white-space:nowrap;">
+            ${escapeHtml(r.allottedSlot || "-")}
+          </td>
+          <td style="padding:9px 10px;border-bottom:1px solid #e2e8f0;font-size:12.5px;color:#0f172a;font-weight:600;">
+            ${escapeHtml(r.candidateName || "-")}
+          </td>
+          <td style="padding:9px 10px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#334155;">
+            ${escapeHtml(r.email || r.verifiedGoogleEmail || "-")}
+            ${r.phone ? `<br/><span style="color:#64748b;">${escapeHtml(r.phone)}</span>` : ""}
+          </td>
+          <td style="padding:9px 10px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#334155;">
+            ${escapeHtml(r.role || "-")}
+          </td>
+        </tr>`
+          )
+          .join("");
+
+  const content = `
+    <h1 style="color:#0f172a;font-size:20px;font-weight:700;margin:0 0 10px 0;">Check-In Form Closed — Candidate &amp; Slot Report</h1>
+    <p style="color:#475569;font-size:14px;line-height:1.6;margin:0 0 18px 0;">
+      <strong>${safeFormName}</strong> has been marked <strong>Inactive</strong>. Attached are the full <strong>Excel (.xlsx)</strong> and <strong>PDF (.pdf)</strong> reports containing all candidate details and allotted interview slots.
+    </p>
+
+    <div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 18px;margin:0 0 20px 0;">
+      <table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:#334155;">
+        <tr>
+          <td style="padding:3px 0;color:#64748b;width:150px;">Total Checked In</td>
+          <td style="padding:3px 0;font-weight:700;color:#0f172a;">${total} Candidate${total === 1 ? "" : "s"}</td>
+        </tr>
+        <tr>
+          <td style="padding:3px 0;color:#64748b;">Closed At</td>
+          <td style="padding:3px 0;font-weight:600;color:#0f172a;">${safeClosedAt}</td>
+        </tr>
+        <tr>
+          <td style="padding:3px 0;color:#64748b;">Attachments</td>
+          <td style="padding:3px 0;color:#0f172a;">${escapeHtml(excelFilename)}, ${escapeHtml(pdfFilename)}</td>
+        </tr>
+      </table>
+    </div>
+
+    <div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin:0 0 20px 0;">
+      <table width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">
+        <thead>
+          <tr style="background-color:#0f172a;color:#ffffff;">
+            <th align="left" style="padding:9px 10px;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;">Slot</th>
+            <th align="left" style="padding:9px 10px;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;">Time</th>
+            <th align="left" style="padding:9px 10px;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;">Candidate</th>
+            <th align="left" style="padding:9px 10px;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;">Contact</th>
+            <th align="left" style="padding:9px 10px;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;">Role</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${tableRowsHtml}
+        </tbody>
+      </table>
+    </div>
+
+    <p style="color:#64748b;font-size:12px;margin:0;">
+      Sent automatically when the check-in form status changed to Inactive.
+    </p>
+  `;
+
+  const plainLines = rows.map(
+    (r) =>
+      `${r.slotNumber ? `#${r.slotNumber}` : "-"} | ${r.allottedSlot || "-"} | ${r.candidateName} | ${r.email || r.verifiedGoogleEmail || "-"} | ${r.phone || "-"} | ${r.role || "-"}`
+  );
+
+  const info = await getTransporter().sendMail({
+    from: `"${fromName}" <${fromEmail}>`,
+    to: toEmail,
+    replyTo,
+    subject: `Check-In Closed: ${formName} — ${total} Candidate${total === 1 ? "" : "s"} & Slots (Excel + PDF)`,
+    html: septetEmailLayout(content, `${formName} closed with ${total} checked-in candidates. Excel & PDF attached.`),
+    text: `Check-In Form Closed: ${formName}\nClosed At: ${closedAtIst}\nTotal Checked In: ${total}\n\n${plainLines.join("\n")}\n\nAttachments: ${excelFilename}, ${pdfFilename}`,
+    attachments: [
+      {
+        filename: excelFilename,
+        content: excelBuffer,
+        contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      },
+      {
+        filename: pdfFilename,
+        content: pdfBuffer,
+        contentType: "application/pdf",
+      },
+    ],
+  });
+
+  console.log(`[EmailService] Sent check-in inactive report (${total} rows) to ${toEmail} (${info.messageId})`);
+  return { messageId: info.messageId };
 }
