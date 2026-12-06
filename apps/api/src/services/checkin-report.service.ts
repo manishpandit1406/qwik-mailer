@@ -270,6 +270,8 @@ const KNOWN_META_KEYS = new Set([
   "email_address",
   "Verified Google Email",
   "Phone Number",
+  "Phone / WhatsApp Number",
+  "WhatsApp / Phone Number",
   "Mobile Number",
   "Phone",
   "Mobile",
