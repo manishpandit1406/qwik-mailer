@@ -46,6 +46,7 @@ export default function SettingsPage() {
     "profile" | "integrations" | "security" | "notifications"
   >("profile");
   const [profile, setProfile] = useState({
+    id: "",
     name: "",
     email: "",
     avatarUrl: null as string | null,
@@ -74,6 +75,7 @@ export default function SettingsPage() {
   const [profileError, setProfileError] = useState("");
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
+  const [copiedId, setCopiedId] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const plansScrollRef = useRef<HTMLDivElement>(null);
 
@@ -292,6 +294,7 @@ export default function SettingsPage() {
         const json = await res.json();
         if (json.success) {
           setProfile({
+            id: json.data.id ?? "",
             avatarUrl: json.data.avatarUrl ?? null,
             name: json.data.name ?? "",
             email: json.data.email ?? "",
@@ -723,6 +726,36 @@ export default function SettingsPage() {
                         Email cannot be changed. Contact support if needed.
                       </p>
                     </div>
+                    {profile.id && (
+                      <div>
+                        <label
+                          className="block text-xs font-medium mb-1.5"
+                          style={{ color: "var(--text-muted)" }}
+                        >
+                          Account ID (Share for Project Transfers)
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            className="input font-mono text-xs flex-1"
+                            type="text"
+                            value={profile.id}
+                            readOnly
+                            style={{ opacity: 0.75 }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(profile.id);
+                              setCopiedId(true);
+                              setTimeout(() => setCopiedId(false), 2000);
+                            }}
+                            className="btn-secondary text-xs px-3 py-2 shrink-0"
+                          >
+                            {copiedId ? "Copied" : "Copy ID"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="pt-4 mt-2 border-t" style={{ borderColor: "var(--border)" }}>
                       <h4 className="font-semibold text-sm mb-4" style={{ color: "var(--text-primary)" }}>Workspace Details</h4>

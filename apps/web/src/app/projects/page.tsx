@@ -4,7 +4,7 @@ import { formatIST } from "@/lib/dateUtils";
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Plus, LayoutGrid, List, Search, MoreVertical, AlertCircle, Loader2, Mail, Bell } from "lucide-react";
+import { Plus, LayoutGrid, List, Search, MoreVertical, AlertCircle, Loader2, Mail, Bell, ArrowRightLeft } from "lucide-react";
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 function getToken() {
   return typeof window !== "undefined"
@@ -31,6 +31,8 @@ export default function ProjectsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
   const [creating, setCreating] = useState(false);
+  const [incomingTransfers, setIncomingTransfers] = useState<any[]>([]);
+  const [decliningTransferId, setDecliningTransferId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchProjects();
@@ -44,9 +46,14 @@ export default function ProjectsPage() {
   async function fetchProjects() {
     setLoading(true);
     try {
-      const res = await fetch(`${API}/v1/teams`, {
-        headers: { Authorization: `Bearer ${getToken()}` },
-      });
+      const [res, transfersRes] = await Promise.all([
+        fetch(`${API}/v1/teams`, {
+          headers: { Authorization: `Bearer ${getToken()}` },
+        }),
+        fetch(`${API}/v1/teams/transfers/incoming`, {
+          headers: { Authorization: `Bearer ${getToken()}` },
+        }).catch(() => null),
+      ]);
       const json = await res.json();
       if (json.success) {
         const allProjects = [
@@ -57,10 +64,36 @@ export default function ProjectsPage() {
         ];
         setProjects(allProjects);
       }
+      if (transfersRes) {
+        const tJson = await transfersRes.json().catch(() => null);
+        if (tJson?.success && Array.isArray(tJson.data)) {
+          setIncomingTransfers(tJson.data);
+        }
+      }
     } catch {
       setError("Failed to load projects.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function declineIncomingTransfer(transfer: any) {
+    setDecliningTransferId(transfer.id);
+    try {
+      const res = await fetch(`${API}/v1/teams/transfer/${transfer.token}/decline`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      const json = await res.json();
+      if (json.success) {
+        setIncomingTransfers((prev) => prev.filter((t) => t.id !== transfer.id));
+      } else {
+        setError(json.error ?? "Failed to decline transfer.");
+      }
+    } catch {
+      setError("Network error while declining transfer.");
+    } finally {
+      setDecliningTransferId(null);
     }
   }
 
@@ -125,6 +158,48 @@ export default function ProjectsPage() {
           <div className="bg-red-50 border border-red-200 text-red-600 p-4 rounded-lg mb-8 flex items-center gap-3 shadow-sm">
             <AlertCircle size={20} />
             <p className="text-sm">{error}</p>
+          </div>
+        )}
+
+        {incomingTransfers.length > 0 && (
+          <div className="space-y-3 mb-8">
+            {incomingTransfers.map((tr) => (
+              <div
+                key={tr.id}
+                className="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 mt-0.5">
+                    <ArrowRightLeft size={17} />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-gray-900">
+                      Incoming Project Transfer: {tr.projectName}
+                    </p>
+                    <p className="text-xs text-gray-600 mt-0.5">
+                      {tr.fromName || tr.fromEmail} ({tr.fromEmail}) wants to transfer ownership of{" "}
+                      <code className="font-mono">/{tr.projectSlug}</code> to your account.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => declineIncomingTransfer(tr)}
+                    disabled={decliningTransferId === tr.id}
+                    className="px-3.5 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    {decliningTransferId === tr.id ? "Declining..." : "Decline"}
+                  </button>
+                  <Link
+                    href={`/transfer/${tr.token}`}
+                    className="px-4 py-2 text-xs font-semibold text-white bg-black rounded-lg hover:bg-gray-800 transition-colors"
+                  >
+                    Review &amp; Accept
+                  </Link>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 

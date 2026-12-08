@@ -801,6 +801,34 @@ export const teamInvites = pgTable(
   ]
 );
 
+export const projectTransfers = pgTable(
+  "project_transfers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    fromUserId: uuid("from_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    toUserId: uuid("to_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    toEmail: varchar("to_email", { length: 255 }).notNull(),
+    token: text("token").notNull().unique(),
+    keepPreviousOwnerAsAdmin: boolean("keep_previous_owner_as_admin").default(true).notNull(),
+    status: varchar("status", { length: 32 }).default("pending").notNull(), // pending | accepted | declined | cancelled
+    expiresAt: timestamp("expires_at").notNull(),
+    respondedAt: timestamp("responded_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    index("project_transfers_team_idx").on(t.teamId),
+    index("project_transfers_to_user_idx").on(t.toUserId),
+    uniqueIndex("project_transfers_token_idx").on(t.token),
+  ]
+);
+
 // ─── Relations ────────────────────────────────────────────────────────────────
 
 export const usersRelations = relations(users, ({ many }) => ({
@@ -823,6 +851,7 @@ export const teamsRelations = relations(teams, ({ one, many }) => ({
   owner: one(users, { fields: [teams.ownerId], references: [users.id] }),
   members: many(teamMembers),
   invites: many(teamInvites),
+  transfers: many(projectTransfers),
   forms: many(forms),
   contacts: many(contacts),
   sandboxEmails: many(sandboxEmails),

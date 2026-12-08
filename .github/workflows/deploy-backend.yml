@@ -169,6 +169,26 @@ jobs:
             CREATE INDEX IF NOT EXISTS email_click_logs_message_id_idx ON email_click_logs (message_id);
           " && echo "✅ email_click_logs table OK"
 
+          # project_transfers table
+          sudo docker exec qwikmailer_postgres psql -U qwikmailer -d qwikmailer -c "
+            CREATE TABLE IF NOT EXISTS project_transfers (
+              id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+              team_id uuid NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+              from_user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              to_user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+              to_email varchar(255) NOT NULL,
+              token text NOT NULL UNIQUE,
+              keep_previous_owner_as_admin boolean DEFAULT true NOT NULL,
+              status varchar(32) DEFAULT 'pending' NOT NULL,
+              expires_at timestamp NOT NULL,
+              responded_at timestamp,
+              created_at timestamp NOT NULL DEFAULT now()
+            );
+            CREATE INDEX IF NOT EXISTS project_transfers_team_idx ON project_transfers (team_id);
+            CREATE INDEX IF NOT EXISTS project_transfers_to_user_idx ON project_transfers (to_user_id);
+            CREATE UNIQUE INDEX IF NOT EXISTS project_transfers_token_idx ON project_transfers (token);
+          " && echo "✅ project_transfers table OK"
+
           # ── Build API ─────────────────────────────────────────
           echo "Building API..."
           pnpm run build --filter=@qwikmailer/api

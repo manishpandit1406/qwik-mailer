@@ -1416,3 +1416,136 @@ export async function sendCheckinInactiveReportEmail(params: {
   console.log(`[EmailService] Sent check-in inactive report (${total} rows) to ${toEmail} (${info.messageId})`);
   return { messageId: info.messageId };
 }
+
+// ─── Project Ownership Transfer Emails ─────────────────────────────────────────
+
+export async function sendProjectTransferInviteEmail(params: {
+  toEmail: string;
+  recipientName?: string;
+  senderName: string;
+  senderEmail: string;
+  projectName: string;
+  projectSlug: string;
+  transferLink: string;
+  expiresAt: Date;
+  keepPreviousOwnerAsAdmin: boolean;
+}): Promise<void> {
+  const {
+    toEmail,
+    recipientName,
+    senderName,
+    senderEmail,
+    projectName,
+    projectSlug,
+    transferLink,
+    expiresAt,
+    keepPreviousOwnerAsAdmin,
+  } = params;
+
+  const expiryStr = expiresAt.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  const safeRecipient = escapeHtml(recipientName || toEmail);
+  const safeSender = escapeHtml(senderName || senderEmail);
+  const safeSenderEmail = escapeHtml(senderEmail);
+  const safeProject = escapeHtml(projectName);
+  const safeSlug = escapeHtml(projectSlug);
+  const safeLink = escapeHtml(transferLink);
+
+  const content = `
+    <h1 style="color:#111827;font-size:23px;font-weight:700;margin:0 0 16px 0;">Project Transfer Request</h1>
+    <p style="color:#4b5563;font-size:15px;line-height:1.6;margin:0 0 20px 0;">
+      Hi <strong style="color:#111827;">${safeRecipient}</strong>,<br /><br />
+      <strong style="color:#111827;">${safeSender}</strong> (${safeSenderEmail}) wants to transfer full ownership of the Qwik Mailer project
+      <strong style="color:#111827;">${safeProject}</strong> to your account.
+    </p>
+    <div style="background-color:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:16px 18px;margin:0 0 24px 0;">
+      <p style="margin:0 0 6px 0;font-size:13.5px;color:#374151;"><strong>Project:</strong> ${safeProject}</p>
+      <p style="margin:0 0 6px 0;font-size:13.5px;color:#374151;"><strong>Project ID:</strong> <code style="font-family:monospace;">/${safeSlug}</code></p>
+      <p style="margin:0 0 6px 0;font-size:13.5px;color:#374151;"><strong>Current Owner:</strong> ${safeSender} (${safeSenderEmail})</p>
+      <p style="margin:0;font-size:13.5px;color:#374151;"><strong>Previous Owner After Transfer:</strong> ${keepPreviousOwnerAsAdmin ? "Remains as Admin" : "Removed from project"}</p>
+    </div>
+    <p style="color:#4b5563;font-size:13.5px;line-height:1.5;margin:0 0 24px 0;">
+      Once you accept, all project resources (forms, contacts, templates, API keys, webhooks, logs, and project domains) will move under your ownership and count toward your plan's project limit.
+    </p>
+    <div style="text-align:center;margin:28px 0;">
+      <a href="${safeLink}"
+         style="display:inline-block;background-color:#000000;color:#ffffff;font-size:14px;font-weight:600;padding:12px 30px;border-radius:8px;text-decoration:none;">
+        Review &amp; Accept Transfer &rarr;
+      </a>
+    </div>
+    <p style="color:#6b7280;font-size:12.5px;margin:20px 0 0 0;text-align:center;">
+      This transfer request expires on <strong style="color:#111827;">${expiryStr}</strong>.
+      You can also accept or decline it directly from your Qwik Mailer Projects page.
+    </p>
+    <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;" />
+    <p style="color:#9ca3af;font-size:12px;margin:0;word-break:break-all;">
+      Or copy this link: <span style="color:#4b5563;">${safeLink}</span>
+    </p>
+  `;
+
+  await getTransporter().sendMail({
+    from: `"${process.env.SMTP_FROM_NAME ?? "Qwik Mailer"}" <${process.env.SMTP_FROM_EMAIL ?? "noreply@qwikmailer.in"}>`,
+    to: toEmail,
+    subject: `Project Transfer Request: ${projectName} on Qwik Mailer`,
+    html: emailLayout(content, `${senderName} wants to transfer ownership of ${projectName} to you.`),
+    text: `${senderName} (${senderEmail}) wants to transfer ownership of "${projectName}" (/${projectSlug}) to your Qwik Mailer account.\n\nReview and accept here: ${transferLink}\n\nExpires: ${expiryStr}`,
+  });
+
+  console.log(`[EmailService] Project transfer invite email sent to ${toEmail} for ${projectName}`);
+}
+
+export async function sendProjectTransferCompletedEmail(params: {
+  toEmail: string;
+  recipientName?: string;
+  otherPartyName: string;
+  otherPartyEmail: string;
+  projectName: string;
+  isNewOwner: boolean;
+  keepPreviousOwnerAsAdmin: boolean;
+}): Promise<void> {
+  const {
+    toEmail,
+    recipientName,
+    otherPartyName,
+    otherPartyEmail,
+    projectName,
+    isNewOwner,
+    keepPreviousOwnerAsAdmin,
+  } = params;
+
+  const safeRecipient = escapeHtml(recipientName || toEmail);
+  const safeOther = escapeHtml(otherPartyName || otherPartyEmail);
+  const safeOtherEmail = escapeHtml(otherPartyEmail);
+  const safeProject = escapeHtml(projectName);
+
+  const summary = isNewOwner
+    ? `You are now the <strong style="color:#111827;">Owner</strong> of <strong style="color:#111827;">${safeProject}</strong>. Ownership was transferred to you by ${safeOther} (${safeOtherEmail}).`
+    : `Ownership of <strong style="color:#111827;">${safeProject}</strong> has been transferred to <strong style="color:#111827;">${safeOther}</strong> (${safeOtherEmail}). ${
+        keepPreviousOwnerAsAdmin
+          ? "You remain on this project as an Admin."
+          : "Your access to this project has been removed as requested."
+      }`;
+
+  const content = `
+    <h1 style="color:#111827;font-size:22px;font-weight:700;margin:0 0 16px 0;">Project Transfer Completed</h1>
+    <p style="color:#4b5563;font-size:15px;line-height:1.6;margin:0 0 20px 0;">
+      Hi <strong style="color:#111827;">${safeRecipient}</strong>,<br /><br />
+      ${summary}
+    </p>
+    <div style="text-align:center;margin:28px 0;">
+      <a href="${process.env.NEXTAUTH_URL ?? "https://qwikmailer.in"}/projects"
+         style="display:inline-block;background-color:#000000;color:#ffffff;font-size:14px;font-weight:600;padding:12px 28px;border-radius:8px;text-decoration:none;">
+        Open Projects Dashboard &rarr;
+      </a>
+    </div>
+  `;
+
+  await getTransporter().sendMail({
+    from: `"${process.env.SMTP_FROM_NAME ?? "Qwik Mailer"}" <${process.env.SMTP_FROM_EMAIL ?? "noreply@qwikmailer.in"}>`,
+    to: toEmail,
+    subject: `Project Transfer Completed: ${projectName}`,
+    html: emailLayout(content, `Ownership of ${projectName} has been transferred.`),
+    text: `Project transfer completed for "${projectName}".`,
+  });
+
+  console.log(`[EmailService] Project transfer completion email sent to ${toEmail}`);
+}

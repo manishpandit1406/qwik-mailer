@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import {
   Users,
   Mail,
@@ -404,6 +405,14 @@ export default function TeamPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+          {activeTeam.role === "owner" && (
+            <div className="px-4 py-3 bg-gray-50/70 border-t flex items-center justify-between text-xs text-gray-500" style={{ borderColor: "var(--border)" }}>
+              <span>Need to transfer project ownership to another account?</span>
+              <Link href="/dashboard/settings#transfer" className="font-semibold text-indigo-600 hover:text-indigo-700">
+                Transfer Project &rarr;
+              </Link>
             </div>
           )}
         </div>

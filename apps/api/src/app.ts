@@ -352,6 +352,30 @@ export async function buildApp() {
     console.warn("[App] Failed to ensure form_views table:", fvErr);
   }
 
+  // Ensure project_transfers table exists for project ownership transfers
+  try {
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS project_transfers (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+        team_id uuid NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+        from_user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        to_user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        to_email varchar(255) NOT NULL,
+        token text NOT NULL UNIQUE,
+        keep_previous_owner_as_admin boolean DEFAULT true NOT NULL,
+        status varchar(32) DEFAULT 'pending' NOT NULL,
+        expires_at timestamp NOT NULL,
+        responded_at timestamp,
+        created_at timestamp DEFAULT now() NOT NULL
+      )
+    `);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS project_transfers_team_idx ON project_transfers (team_id)`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS project_transfers_to_user_idx ON project_transfers (to_user_id)`);
+    await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS project_transfers_token_idx ON project_transfers (token)`);
+  } catch (ptErr) {
+    console.warn("[App] Failed to ensure project_transfers table:", ptErr);
+  }
+
   // Self-heal false suppression from previous unverified domain errors
   try {
     await db.execute(sql`DELETE FROM suppression_list WHERE email = 'manishp2119@gmail.com'`);
