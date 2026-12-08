@@ -23,6 +23,11 @@ import {
   type SequentialInterviewConfig,
   type SubmissionSlotMeta,
 } from "../services/interview-slot.service.js";
+import {
+  FormUploadValidationError,
+  normalizeFileFieldUrlValue,
+  uploadFormSubmissionFile,
+} from "../services/form-upload.service.js";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -856,7 +861,103 @@ export async function formRoutes(app: FastifyInstance) {
     return reply.send({ success: true, counted: false, message: "Already counted" });
   });
 
-  // POST /v1/forms/:id/submit (No Auth)
+  // POST /v1/forms/:id/upload — Public file upload endpoint for custom frontends
+  app.post("/:id/upload", {
+    bodyLimit: 55 * 1024 * 1024,
+    config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+  }, async (req, reply) => {
+    const { id: rawId } = req.params as { id: string };
+    const id = await resolveFormId(rawId);
+    if (!id) return reply.code(404).send({ success: false, error: "Form not found" });
+
+    const form = await db.query.forms.findFirst({ where: eq(forms.id, id) });
+    if (!form) return reply.code(404).send({ success: false, error: "Form not found" });
+    const settings = (form.settings || {}) as any;
+
+    if (form.status !== "active") {
+      return reply.code(400).send({
+        success: false,
+        error: settings.closedMessage || "This form is no longer accepting responses.",
+      });
+    }
+
+    const schema = (form.schema || []) as any[];
+    const findSchemaField = (key?: string) => {
+      if (!key) return undefined;
+      return schema.find((f: any) => f.name === key || f.id === key || f.label === key);
+    };
+
+    try {
+      let filename = "";
+      let contentType = "application/octet-stream";
+      let buffer: Buffer | null = null;
+      let fieldKey: string | undefined;
+
+      if (req.isMultipart()) {
+        const parts = req.parts({ limits: { fileSize: 50 * 1024 * 1024, files: 1 } });
+        for await (const part of parts) {
+          if (part.type === "file") {
+            const buf = await part.toBuffer();
+            if (!buffer && (part.filename || buf.length > 0)) {
+              filename = part.filename || "file";
+              contentType = part.mimetype || "application/octet-stream";
+              buffer = buf;
+              if (!fieldKey && part.fieldname && part.fieldname !== "file") {
+                fieldKey = part.fieldname;
+              }
+            }
+          } else {
+            if (["field", "fieldName", "fieldId", "name"].includes(part.fieldname) && part.value) {
+              fieldKey = String(part.value);
+            }
+          }
+        }
+      } else {
+        const body = (req.body || {}) as any;
+        const { base64, filename: bodyFilename, contentType: bodyContentType, field, fieldName } = body;
+        fieldKey = field || fieldName;
+        if (base64 && bodyFilename) {
+          const rawBase64 = String(base64).replace(/^data:[^;]+;base64,/, "");
+          buffer = Buffer.from(rawBase64, "base64");
+          filename = String(bodyFilename);
+          contentType = String(bodyContentType || "application/octet-stream");
+        }
+      }
+
+      if (!buffer || !filename) {
+        return reply.code(400).send({
+          success: false,
+          error: "Missing file. Send multipart/form-data with a file field, or JSON with { base64, filename, contentType }.",
+        });
+      }
+
+      const uploaded = await uploadFormSubmissionFile({
+        formId: form.id,
+        filename,
+        contentType,
+        buffer,
+        fieldConfig: findSchemaField(fieldKey),
+      });
+
+      return reply.send({
+        success: true,
+        url: uploaded.url,
+        key: uploaded.key,
+        file: uploaded,
+      });
+    } catch (err: any) {
+      if (err instanceof FormUploadValidationError) {
+        return reply.code(err.statusCode).send({ success: false, error: err.message });
+      }
+      if (err?.code === "FST_REQ_FILE_TOO_LARGE") {
+        return reply.code(413).send({ success: false, error: "File size exceeds maximum 50 MB upload limit." });
+      }
+      console.error("[Forms Upload] Upload failed:", err);
+      return reply.code(500).send({ success: false, error: "File upload failed. Please try again." });
+    }
+  });
+
+  // POST /v1/forms/:id/submit (No Auth — supports application/json & multipart/form-data)
   const submitSchema = z.object({
     data: z.record(z.any()),
     recaptchaToken: z.string().optional(),
@@ -869,13 +970,12 @@ export async function formRoutes(app: FastifyInstance) {
   });
 
   app.post("/:id/submit", {
+    bodyLimit: 55 * 1024 * 1024,
     config: { rateLimit: { max: 5, timeWindow: '1 minute' } }
   }, async (req, reply) => {
     const { id: rawId } = req.params as { id: string };
     const id = await resolveFormId(rawId);
     if (!id) return reply.code(404).send({ success: false, error: "Form not found" });
-
-    const { data, recaptchaToken, respondent } = submitSchema.parse(req.body);
 
     const form = await db.query.forms.findFirst({
       where: eq(forms.id, id),
@@ -909,6 +1009,111 @@ export async function formRoutes(app: FastifyInstance) {
       });
     }
 
+    let data: Record<string, any> = {};
+    let recaptchaToken: string | undefined;
+    let respondent: z.infer<typeof submitSchema>["respondent"] | undefined;
+
+    interface BufferedMultipartFile {
+      fieldKey: string;
+      filename: string;
+      contentType: string;
+      buffer: Buffer;
+    }
+    const bufferedFiles: BufferedMultipartFile[] = [];
+
+    const unwrapFieldKey = (rawName: string): { key: string; isArray: boolean } => {
+      let key = rawName.trim();
+      let isArray = false;
+      if (key.endsWith("[]")) {
+        isArray = true;
+        key = key.slice(0, -2);
+      }
+      const dataMatch = key.match(/^data\[(.+)\]$/);
+      if (dataMatch) {
+        key = dataMatch[1];
+      }
+      return { key, isArray };
+    };
+
+    if (req.isMultipart()) {
+      try {
+        const parts = req.parts({ limits: { fileSize: 50 * 1024 * 1024, files: 20 } });
+        const rawRespondent: Record<string, string> = {};
+
+        for await (const part of parts) {
+          if (part.type === "file") {
+            const buffer = await part.toBuffer();
+            if (!part.filename && buffer.length === 0) continue;
+            const { key } = unwrapFieldKey(part.fieldname || "file");
+            bufferedFiles.push({
+              fieldKey: key,
+              filename: part.filename || "file",
+              contentType: part.mimetype || "application/octet-stream",
+              buffer,
+            });
+          } else {
+            const rawVal = typeof part.value === "string" ? part.value : String(part.value ?? "");
+            if (part.fieldname === "data") {
+              try {
+                const parsedData = JSON.parse(rawVal);
+                if (parsedData && typeof parsedData === "object" && !Array.isArray(parsedData)) {
+                  data = { ...data, ...parsedData };
+                }
+              } catch {
+                return reply.code(400).send({ success: false, error: "Invalid JSON in multipart 'data' field." });
+              }
+            } else if (part.fieldname === "recaptchaToken") {
+              recaptchaToken = rawVal || undefined;
+            } else if (part.fieldname === "respondent") {
+              try {
+                const parsedResp = JSON.parse(rawVal);
+                if (parsedResp && typeof parsedResp === "object") {
+                  Object.assign(rawRespondent, parsedResp);
+                }
+              } catch {
+                return reply.code(400).send({ success: false, error: "Invalid JSON in multipart 'respondent' field." });
+              }
+            } else if (part.fieldname.startsWith("respondent[") && part.fieldname.endsWith("]")) {
+              const subKey = part.fieldname.slice("respondent[".length, -1);
+              if (subKey) rawRespondent[subKey] = rawVal;
+            } else {
+              const { key, isArray } = unwrapFieldKey(part.fieldname);
+              let parsedVal: any = rawVal;
+              if ((rawVal.startsWith("{") && rawVal.endsWith("}")) || (rawVal.startsWith("[") && rawVal.endsWith("]"))) {
+                try {
+                  parsedVal = JSON.parse(rawVal);
+                } catch {}
+              }
+              if (isArray || data[key] !== undefined) {
+                const prev = data[key];
+                data[key] = Array.isArray(prev)
+                  ? [...prev, parsedVal]
+                  : prev !== undefined
+                  ? [prev, parsedVal]
+                  : [parsedVal];
+              } else {
+                data[key] = parsedVal;
+              }
+            }
+          }
+        }
+
+        if (Object.keys(rawRespondent).length > 0 && rawRespondent.email) {
+          respondent = submitSchema.shape.respondent.parse(rawRespondent);
+        }
+      } catch (err: any) {
+        if (err?.code === "FST_REQ_FILE_TOO_LARGE") {
+          return reply.code(413).send({ success: false, error: "File size exceeds maximum 50 MB upload limit." });
+        }
+        throw err;
+      }
+    } else {
+      const parsed = submitSchema.parse(req.body);
+      data = { ...parsed.data };
+      recaptchaToken = parsed.recaptchaToken;
+      respondent = parsed.respondent;
+    }
+
     let verifiedEmail: string | undefined = undefined;
     let verifiedName: string | undefined = undefined;
 
@@ -935,6 +1140,52 @@ export async function formRoutes(app: FastifyInstance) {
       verifiedName = respondent.name ? respondent.name.trim() : undefined;
     }
 
+    // Upload any multipart file binaries AFTER form/auth validation passes
+    const schema = (form.schema || []) as any[];
+    if (bufferedFiles.length > 0) {
+      const uploadedByField = new Map<string, any[]>();
+      for (const f of bufferedFiles) {
+        const matchedField = schema.find(
+          (sf: any) => sf.name === f.fieldKey || sf.id === f.fieldKey || sf.label === f.fieldKey
+        );
+        const targetKey =
+          matchedField && f.fieldKey === matchedField.id
+            ? matchedField.label || matchedField.name
+            : f.fieldKey;
+        try {
+          const uploaded = await uploadFormSubmissionFile({
+            formId: form.id,
+            filename: f.filename,
+            contentType: f.contentType,
+            buffer: f.buffer,
+            fieldConfig: matchedField,
+          });
+          const list = uploadedByField.get(targetKey) || [];
+          list.push(uploaded);
+          uploadedByField.set(targetKey, list);
+        } catch (err: any) {
+          if (err instanceof FormUploadValidationError) {
+            return reply.code(err.statusCode).send({ success: false, error: err.message });
+          }
+          console.error(`[Forms Submit] File upload failed for ${f.filename}:`, err);
+          return reply.code(500).send({ success: false, error: "Failed to store uploaded file. Please try again." });
+        }
+      }
+      for (const [key, list] of uploadedByField.entries()) {
+        data[key] = list.length === 1 ? list[0] : list;
+      }
+    } else {
+      // If JSON payload contains a hosted upload URL string for a file field, normalize into dashboard file object
+      for (const sf of schema) {
+        if (sf?.type !== "file") continue;
+        for (const k of [sf.label, sf.name, sf.id].filter(Boolean)) {
+          if (typeof data[k] === "string" && data[k].trim()) {
+            data[k] = normalizeFileFieldUrlValue(data[k]);
+          }
+        }
+      }
+    }
+
     // Attach verified respondent info to submitted data payload so it is saved in submissions
     if (verifiedEmail) {
       data["Verified Google Email"] = verifiedEmail;
@@ -945,7 +1196,6 @@ export async function formRoutes(app: FastifyInstance) {
 
     // Process Contacts
     let contactId = null;
-    const schema = (form.schema || []) as any[];
 
     // ── Helper: find value in submitted data by schema field name OR by scanning data keys ──
     // The builder auto-converts labels to snake_case for field.name (e.g. "Email Address" → "email_address")

@@ -674,6 +674,19 @@ function escapeHtml(str: any): string {
     .replace(/'/g, "&#039;");
 }
 
+function formatFieldValueForEmail(val: any): string {
+  if (Array.isArray(val)) {
+    return val.map((item) => formatFieldValueForEmail(item)).join(", ");
+  }
+  if (typeof val === "object" && val !== null) {
+    if (val.url && val.name) {
+      return `${val.name} (${val.url})`;
+    }
+    return JSON.stringify(val);
+  }
+  return String(val);
+}
+
 function formatSubmissionFields(data: Record<string, any>, schema?: any[]): { label: string; value: string }[] {
   const result: { label: string; value: string }[] = [];
   const seenKeys = new Set<string>();
@@ -690,15 +703,7 @@ function formatSubmissionFields(data: Record<string, any>, schema?: any[]): { la
         }
       }
       if (val !== undefined) {
-        let displayVal = "";
-        if (Array.isArray(val)) {
-          displayVal = val.join(", ");
-        } else if (typeof val === "object") {
-          displayVal = JSON.stringify(val);
-        } else {
-          displayVal = String(val);
-        }
-        result.push({ label: f.label || f.name, value: displayVal });
+        result.push({ label: f.label || f.name, value: formatFieldValueForEmail(val) });
       }
     }
   }
@@ -706,8 +711,10 @@ function formatSubmissionFields(data: Record<string, any>, schema?: any[]): { la
   // Include any remaining keys not covered by schema
   for (const [k, v] of Object.entries(data)) {
     if (!seenKeys.has(k) && v !== undefined && v !== null && v !== "") {
-      const displayVal = Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : String(v);
-      result.push({ label: k.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase()), value: displayVal });
+      result.push({
+        label: k.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase()),
+        value: formatFieldValueForEmail(v),
+      });
     }
   }
 
