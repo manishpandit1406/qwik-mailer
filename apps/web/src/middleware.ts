@@ -65,7 +65,7 @@ export function middleware(request: NextRequest) {
           (pathname.includes("ca8c554b-aeaa-45dd-a618-8377f256b137") ||
             pathname.includes("interview-lobby-check-in"))))
     ) {
-      return NextResponse.redirect(new URL("/interview-check-in", "https://septetlabs.in"));
+      return NextResponse.redirect(new URL("/interview-check-in", "https://apply.septetlabs.in"));
     }
   }
 
@@ -177,7 +177,7 @@ export function middleware(request: NextRequest) {
 
     // Route Interview Lobby Check-In URLs
     if (pathname === "/check-in") {
-      return NextResponse.redirect(new URL("/interview-check-in", "https://septetlabs.in"));
+      return NextResponse.redirect(new URL("/interview-check-in", "https://apply.septetlabs.in"));
     }
 
     if (
@@ -229,87 +229,6 @@ export function middleware(request: NextRequest) {
     const rewriteUrl = request.nextUrl.clone();
     rewriteUrl.pathname = `/f/${formSlug}/${formId}`;
     return NextResponse.rewrite(rewriteUrl);
-  }
-
-  // Septet Labs main website -> routes to /septet-labs
-  const isSeptetLabs =
-    host === "septetlabs.in" ||
-    host === "www.septetlabs.in" ||
-    host === "septet.qwikmailer.in" ||
-    host.startsWith("septet.localhost");
-
-  if (isSeptetLabs) {
-    const { pathname } = request.nextUrl;
-    const interviewSlug = "septet-labs-schedule-your-internship-interview";
-    const interviewId = "0d4ed8cc-5995-46c7-a2d6-2ce73f97899f";
-
-    const videoEditorSlug = "video-editor-hiring-application-part-time-per-video";
-    const videoEditorId = "d1ee67b9-b983-4122-9367-b6b5cb5f56a3";
-
-    const checkinSlug = "interview-lobby-check-in-6-dec-1-00-pm-ist";
-    const checkinId = "ca8c554b-aeaa-45dd-a618-8377f256b137";
-
-    // Interview Lobby Check-In URLs on septetlabs.in
-    if (pathname === "/check-in") {
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = "/interview-check-in";
-      return NextResponse.redirect(redirectUrl);
-    }
-
-    if (
-      pathname === "/interview-check-in" ||
-      pathname === "/interview-checkin" ||
-      pathname === "/interview-lobby" ||
-      pathname.includes("interview-lobby-check-in") ||
-      pathname.includes(checkinId)
-    ) {
-      const rewriteUrl = request.nextUrl.clone();
-      rewriteUrl.pathname = `/f/${checkinSlug}/${checkinId}`;
-      return NextResponse.rewrite(rewriteUrl);
-    }
-
-    // Video editor URLs on main domain
-    if (
-      pathname === "/video-editor" ||
-      pathname === "/video-editor-hiring" ||
-      pathname === "/video-editor-application" ||
-      pathname === "/editor" ||
-      pathname.includes(videoEditorSlug) ||
-      pathname.includes(videoEditorId)
-    ) {
-      const rewriteUrl = request.nextUrl.clone();
-      rewriteUrl.pathname = `/f/${videoEditorSlug}/${videoEditorId}`;
-      return NextResponse.rewrite(rewriteUrl);
-    }
-
-    if (
-      pathname === "/interview" ||
-      pathname === "/schedule-interview" ||
-      pathname.includes(interviewSlug) ||
-      pathname.includes(interviewId)
-    ) {
-      const rewriteUrl = request.nextUrl.clone();
-      rewriteUrl.pathname = `/f/${interviewSlug}/${interviewId}`;
-      return NextResponse.rewrite(rewriteUrl);
-    }
-
-    if (pathname === "/" || pathname === "") {
-      const url = request.nextUrl.clone();
-      url.pathname = "/septet-labs";
-      return NextResponse.rewrite(url);
-    }
-
-    if (
-      pathname === "/philosophy" ||
-      pathname === "/ventures" ||
-      pathname === "/research" ||
-      pathname === "/contact" ||
-      (pathname.startsWith("/verify/") && pathname.length > "/verify/".length)
-    ) {
-      const url = request.nextUrl.clone();
-      url.pathname = `/septet-labs${pathname}`;
-      return NextResponse.rewrite(url);
-    }
   }
 
   return NextResponse.next();
