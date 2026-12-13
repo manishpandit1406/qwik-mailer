@@ -1,0 +1,28 @@
+FROM node:22-alpine AS base
+RUN corepack enable && corepack prepare pnpm@latest --activate
+WORKDIR /app
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
+COPY apps/web/package.json ./apps/web/
+COPY packages/types/package.json ./packages/types/
+
+RUN pnpm install --frozen-lockfile --filter @qwikmailer/web...
+
+COPY packages/types ./packages/types
+COPY apps/web ./apps/web
+
+ARG NEXT_PUBLIC_API_URL=https://api.qwikmailer.in
+ARG NEXT_PUBLIC_APP_URL=https://qwikmailer.in
+ARG NEXT_PUBLIC_FORMS_URL=https://forms.qwikmailer.in
+ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID
+
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
+ENV NEXT_PUBLIC_FORMS_URL=$NEXT_PUBLIC_FORMS_URL
+ENV NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID
+ENV NODE_ENV=production
+
+RUN pnpm run build --filter=@qwikmailer/web
+
+EXPOSE 3000
+CMD ["pnpm", "--filter=@qwikmailer/web", "start"]

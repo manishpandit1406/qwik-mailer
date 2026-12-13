@@ -1,0 +1,21 @@
+FROM node:22-alpine AS base
+RUN corepack enable && corepack prepare pnpm@latest --activate
+WORKDIR /app
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
+COPY apps/api/package.json ./apps/api/
+COPY packages/db/package.json ./packages/db/
+COPY packages/queue/package.json ./packages/queue/
+COPY packages/types/package.json ./packages/types/
+
+RUN pnpm install --frozen-lockfile --filter @qwikmailer/api...
+
+COPY packages/db ./packages/db
+COPY packages/queue ./packages/queue
+COPY packages/types ./packages/types
+COPY apps/api ./apps/api
+
+ENV NODE_ENV=production
+EXPOSE 4000
+
+CMD ["pnpm", "--filter=@qwikmailer/api", "exec", "tsx", "src/server.ts"]
