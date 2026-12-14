@@ -27,230 +27,45 @@ jobs:
         username: ubuntu
         key: ${{ secrets.EC2_SSH_KEY }}
         script: |
-          # ── Go to project or clone ──────────────────────────
+          set -e
+
           if [ ! -d "/home/ubuntu/qwikmailer" ]; then
-            git clone git@github.com:manishpandit1406/qwik-mailer.git /home/ubuntu/qwikmailer
+            git clone https://github.com/manishpandit1406/qwik-mailer.git /home/ubuntu/qwikmailer
           fi
 
           cd /home/ubuntu/qwikmailer
-
-          # Discard any local modifications and untracked build artifacts
-          git reset --hard HEAD
-          git clean -fd
-
-          # Pull latest code
           git fetch origin main
           git reset --hard origin/main
 
-          # ── Load NVM ─────────────────────────────────────────
           export NVM_DIR="$HOME/.nvm"
           [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
 
-          # ── Start DB + Redis ──────────────────────────────────
-          sudo docker-compose up -d postgres redis
+          # Start Redis (Database is hosted on Neon)
+          sudo docker compose up -d redis
 
-          # ── Install dependencies ──────────────────────────────
+          # Install dependencies
           pnpm install
 
-          # ── DB Migrations ─────────────────────────────────────
-          echo "Running DB migrations..."
-
-          # sandbox_mode on teams
-          sudo docker exec qwikmailer_postgres psql -U qwikmailer -d qwikmailer -c "
-            ALTER TABLE teams ADD COLUMN IF NOT EXISTS sandbox_mode boolean NOT NULL DEFAULT false;
-          " && echo "✅ sandbox_mode column OK"
-
-          # sandbox_emails table
-          sudo docker exec qwikmailer_postgres psql -U qwikmailer -d qwikmailer -c "
-            CREATE TABLE IF NOT EXISTS sandbox_emails (
-              id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-              team_id uuid NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-              from_email varchar(255) NOT NULL,
-              from_name varchar(255),
-              to_email varchar(255) NOT NULL,
-              to_name varchar(255),
-              reply_to varchar(255),
-              subject text NOT NULL,
-              html_body text,
-              text_body text,
-              raw_headers jsonb DEFAULT '{}'::jsonb,
-              attachments jsonb DEFAULT '[]'::jsonb,
-              metadata jsonb DEFAULT '{}'::jsonb,
-              is_read boolean NOT NULL DEFAULT false,
-              expires_at timestamp NOT NULL,
-              created_at timestamp NOT NULL DEFAULT now()
-            );
-            CREATE INDEX IF NOT EXISTS sandbox_emails_team_idx ON sandbox_emails (team_id);
-            CREATE INDEX IF NOT EXISTS sandbox_emails_expires_at_idx ON sandbox_emails (expires_at);
-            CREATE INDEX IF NOT EXISTS sandbox_emails_created_at_idx ON sandbox_emails (created_at);
-          " && echo "✅ sandbox_emails table OK"
-
-          # forms table (QwikForms)
-          sudo docker exec qwikmailer_postgres psql -U qwikmailer -d qwikmailer -c "
-            CREATE TABLE IF NOT EXISTS forms (
-              id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-              team_id uuid NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-              name varchar(255) NOT NULL,
-              status varchar(50) NOT NULL DEFAULT 'draft',
-              schema jsonb NOT NULL DEFAULT '[]'::jsonb,
-              design jsonb NOT NULL DEFAULT '{}'::jsonb,
-              settings jsonb NOT NULL DEFAULT '{}'::jsonb,
-              submissions integer NOT NULL DEFAULT 0,
-              views integer NOT NULL DEFAULT 0,
-              created_at timestamp NOT NULL DEFAULT now(),
-              updated_at timestamp NOT NULL DEFAULT now()
-            );
-            CREATE INDEX IF NOT EXISTS forms_team_id_idx ON forms (team_id);
-          " && echo "✅ forms table OK"
-
-          # form_submissions table
-          sudo docker exec qwikmailer_postgres psql -U qwikmailer -d qwikmailer -c "
-            CREATE TABLE IF NOT EXISTS form_submissions (
-              id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-              form_id uuid NOT NULL REFERENCES forms(id) ON DELETE CASCADE,
-              team_id uuid NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-              contact_id uuid REFERENCES contacts(id) ON DELETE SET NULL,
-              data jsonb NOT NULL DEFAULT '{}'::jsonb,
-              ip varchar(100),
-              user_agent text,
-              created_at timestamp NOT NULL DEFAULT now()
-            );
-            CREATE INDEX IF NOT EXISTS form_submissions_form_id_idx ON form_submissions (form_id);
-            CREATE INDEX IF NOT EXISTS form_submissions_team_id_idx ON form_submissions (team_id);
-            CREATE INDEX IF NOT EXISTS form_submissions_created_at_idx ON form_submissions (created_at);
-          " && echo "✅ form_submissions table OK"
-
-          # connected_mail_accounts table
-          sudo docker exec qwikmailer_postgres psql -U qwikmailer -d qwikmailer -c "
-            CREATE TABLE IF NOT EXISTS connected_mail_accounts (
-              id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-              team_id uuid NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-              user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-              provider varchar(50) NOT NULL,
-              email_address varchar(255) NOT NULL,
-              access_token text,
-              refresh_token text,
-              expires_at timestamp,
-              imap_host varchar(255),
-              imap_port integer,
-              smtp_host varchar(255),
-              smtp_port integer,
-              app_password text,
-              is_active boolean DEFAULT true,
-              created_at timestamp NOT NULL DEFAULT now(),
-              updated_at timestamp NOT NULL DEFAULT now()
-            );
-            CREATE INDEX IF NOT EXISTS connected_mail_accounts_team_id_idx ON connected_mail_accounts (team_id);
-            CREATE INDEX IF NOT EXISTS connected_mail_accounts_user_id_idx ON connected_mail_accounts (user_id);
-          " && echo "✅ connected_mail_accounts table OK"
-
-          # email_tracking_logs table
-          sudo docker exec qwikmailer_postgres psql -U qwikmailer -d qwikmailer -c "
-            CREATE TABLE IF NOT EXISTS email_tracking_logs (
-              id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-              message_id varchar(255) NOT NULL,
-              opened_at timestamp NOT NULL DEFAULT now(),
-              ip_address varchar(100),
-              user_agent text
-            );
-            CREATE INDEX IF NOT EXISTS email_tracking_logs_message_id_idx ON email_tracking_logs (message_id);
-          " && echo "✅ email_tracking_logs table OK"
-
-          # email_click_logs table
-          sudo docker exec qwikmailer_postgres psql -U qwikmailer -d qwikmailer -c "
-            CREATE TABLE IF NOT EXISTS email_click_logs (
-              id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-              message_id varchar(255) NOT NULL,
-              url text NOT NULL,
-              clicked_at timestamp NOT NULL DEFAULT now(),
-              ip_address varchar(100),
-              user_agent text
-            );
-            CREATE INDEX IF NOT EXISTS email_click_logs_message_id_idx ON email_click_logs (message_id);
-          " && echo "✅ email_click_logs table OK"
-
-          # project_transfers table
-          sudo docker exec qwikmailer_postgres psql -U qwikmailer -d qwikmailer -c "
-            CREATE TABLE IF NOT EXISTS project_transfers (
-              id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-              team_id uuid NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-              from_user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-              to_user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-              to_email varchar(255) NOT NULL,
-              token text NOT NULL UNIQUE,
-              keep_previous_owner_as_admin boolean DEFAULT true NOT NULL,
-              status varchar(32) DEFAULT 'pending' NOT NULL,
-              expires_at timestamp NOT NULL,
-              responded_at timestamp,
-              created_at timestamp NOT NULL DEFAULT now()
-            );
-            CREATE INDEX IF NOT EXISTS project_transfers_team_idx ON project_transfers (team_id);
-            CREATE INDEX IF NOT EXISTS project_transfers_to_user_idx ON project_transfers (to_user_id);
-            CREATE UNIQUE INDEX IF NOT EXISTS project_transfers_token_idx ON project_transfers (token);
-          " && echo "✅ project_transfers table OK"
-
-          # ── Build API ─────────────────────────────────────────
+          # Build API
           echo "Building API..."
           pnpm run build --filter=@qwikmailer/api
 
-          # ── Restart Services with PM2 ─────────────────────────
-          cd /home/ubuntu/qwikmailer
-          pm2 delete api 2>/dev/null || true
-          pm2 delete worker 2>/dev/null || true
-          pm2 start "pnpm --filter=@qwikmailer/api exec tsx --env-file=/home/ubuntu/qwikmailer/.env src/server.ts" --name api
-          pm2 start "pnpm --filter=@qwikmailer/api exec tsx --env-file=/home/ubuntu/qwikmailer/.env src/worker.ts" --name worker
+          # Restart API & Worker with PM2
+          pm2 delete api worker 2>/dev/null || true
+          pm2 start "/home/ubuntu/qwikmailer/apps/api/node_modules/.bin/tsx --env-file=/home/ubuntu/qwikmailer/.env src/server.ts" --name api --cwd /home/ubuntu/qwikmailer/apps/api
+          pm2 start "/home/ubuntu/qwikmailer/apps/api/node_modules/.bin/tsx --env-file=/home/ubuntu/qwikmailer/.env src/worker.ts" --name worker --cwd /home/ubuntu/qwikmailer/apps/api
 
-          # ── Build Web (Next.js) ───────────────────────────────
+          # Build Web (Next.js)
           echo "Building Web..."
-          # Load server .env if present (e.g. NEXT_PUBLIC_GOOGLE_CLIENT_ID)
-          if [ -f "/home/ubuntu/qwikmailer/.env" ]; then
-            set -a
-            source /home/ubuntu/qwikmailer/.env
-            set +a
-          fi
-          # Inject production env vars for Next.js build
           export NEXT_PUBLIC_API_URL=https://api.qwikmailer.in
           export NEXT_PUBLIC_APP_URL=https://qwikmailer.in
           export NEXT_PUBLIC_FORMS_URL=https://forms.qwikmailer.in
-          export NEXT_PUBLIC_GOOGLE_CLIENT_ID="${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-568514672565-3ch09h4e7ms4biftkbk6fi06khqb1mud.apps.googleusercontent.com}"
+          export NEXT_PUBLIC_GOOGLE_CLIENT_ID="568514672565-3ch09h4e7ms4biftkbk6fi06khqb1mud.apps.googleusercontent.com"
           pnpm run build --filter=@qwikmailer/web
-          
+
           # Restart Next.js with PM2
-          cd /home/ubuntu/qwikmailer
           pm2 delete web 2>/dev/null || true
-          pm2 start "pnpm --filter=@qwikmailer/web start" --name web
+          pm2 start "pnpm --filter=@qwikmailer/web start" --name web --cwd /home/ubuntu/qwikmailer
 
-          # ── Nginx: forms.qwikmailer.in ────────────────────────
-          echo "Configuring Nginx for forms.qwikmailer.in..."
-          sudo cp /home/ubuntu/qwikmailer/forms.qwikmailer.in.conf /etc/nginx/sites-available/forms.qwikmailer.in
-          sudo ln -sf /etc/nginx/sites-available/forms.qwikmailer.in /etc/nginx/sites-enabled/forms.qwikmailer.in
-          
-          # ── Nginx: inbox.qwikmailer.in ────────────────────────
-          echo "Configuring Nginx for inbox.qwikmailer.in..."
-          sudo cp /home/ubuntu/qwikmailer/inbox.qwikmailer.in.conf /etc/nginx/sites-available/inbox.qwikmailer.in
-          sudo ln -sf /etc/nginx/sites-available/inbox.qwikmailer.in /etc/nginx/sites-enabled/inbox.qwikmailer.in
-
-          sudo nginx -t && sudo systemctl reload nginx && echo "✅ Nginx reloaded"
-
-          # ── SSL for forms.qwikmailer.in ───────────────────────
-          # Only request cert if not already issued
-          if [ ! -d "/etc/letsencrypt/live/forms.qwikmailer.in" ]; then
-            echo "Requesting SSL cert for forms.qwikmailer.in..."
-            sudo certbot --nginx -d forms.qwikmailer.in --non-interactive --agree-tos -m admin@qwikmailer.in && echo "✅ SSL cert issued"
-          else
-            echo "✅ SSL cert already exists for forms.qwikmailer.in"
-          fi
-          
-          # ── SSL for inbox.qwikmailer.in ───────────────────────
-          # Only request cert if not already issued
-          if [ ! -d "/etc/letsencrypt/live/inbox.qwikmailer.in" ]; then
-            echo "Requesting SSL cert for inbox.qwikmailer.in..."
-            sudo certbot --nginx -d inbox.qwikmailer.in --non-interactive --agree-tos -m admin@qwikmailer.in && echo "✅ SSL cert issued"
-          else
-            echo "✅ SSL cert already exists for inbox.qwikmailer.in"
-          fi
-
-          # ── Save PM2 state ────────────────────────────────────
           pm2 save
-
           echo "🚀 Full deploy complete!"
