@@ -8,7 +8,7 @@ import { generateDkimKeys, checkDnsRecord } from "../services/dns.service.js";
 import { isRelatedToCompany } from "../utils/validation.js";
 import { sendSharedSenderOtpEmail, sendDomainVerifiedEmail } from "../services/email.service.js";
 import crypto from "crypto";
-import { addDomainToSes, getDomainSesStatus, removeDomainFromSes } from "../services/aws.service.js";
+import { addDomainToResend, getDomainResendStatus, removeDomainFromResend } from "../services/resend.service.js";
 
 export async function domainRoutes(app: FastifyInstance) {
   // GET /v1/domains
@@ -61,9 +61,9 @@ export async function domainRoutes(app: FastifyInstance) {
     // using static import
     let sesDkimTokens: string[] = [];
     try {
-      sesDkimTokens = await addDomainToSes(domain);
+      sesDkimTokens = await addDomainToResend(domain);
     } catch (err: any) {
-      return reply.code(400).send({ success: false, error: "Failed to provision domain in AWS SES. Please check your AWS credentials." });
+      return reply.code(400).send({ success: false, error: "Failed to provision domain in Resend. Please check your RESEND_API_KEY." });
     }
 
     const { publicKey, privateKey } = await generateDkimKeys();
@@ -98,15 +98,39 @@ export async function domainRoutes(app: FastifyInstance) {
     });
     if (!domain) return reply.code(404).send({ success: false, error: "Domain not found" });
 
-    const records = [
-      ...((domain.sesDkimTokens && domain.sesDkimTokens.length > 0)
-        ? domain.sesDkimTokens.map((token: string) => ({
-            type: "CNAME",
-            host: `${token}._domainkey`,
-            value: `${token}.dkim.amazonses.com`,
-            purpose: "DKIM",
-            verified: domain.dkimVerified,
-          }))
+    const storedRecords = (domain.sesDkimTokens || []).map((entry: string) => {
+      if (entry.trim().startsWith("{")) {
+        try {
+          const parsed = JSON.parse(entry);
+          const isDkim = String(parsed.purpose || "").toUpperCase() === "DKIM";
+          return {
+            type: parsed.type,
+            host: parsed.host,
+            value: parsed.value,
+            ...(parsed.priority !== undefined ? { priority: parsed.priority } : {}),
+            purpose: parsed.purpose || "DNS",
+            verified: isDkim ? domain.dkimVerified : domain.mailFromVerified,
+          };
+        } catch {
+          return null;
+        }
+      }
+      return {
+        type: "CNAME",
+        host: `${entry}._domainkey`,
+        value: `${entry}.dkim.amazonses.com`,
+        purpose: "DKIM",
+        verified: domain.dkimVerified,
+      };
+    }).filter(Boolean);
+
+    const hasStoredSpfOrMx = storedRecords.some((r: any) =>
+      ["SPF", "MX", "RETURN-PATH MX", "RETURN-PATH SPF"].includes(String(r.purpose || "").toUpperCase())
+    );
+
+    const records: any[] = [
+      ...(storedRecords.length > 0
+        ? storedRecords
         : [
             {
               type: "TXT",
@@ -123,21 +147,17 @@ export async function domainRoutes(app: FastifyInstance) {
         purpose: "DMARC",
         verified: domain.dmarcVerified,
       },
-      {
-        type: "MX",
-        host: `bounces`,
-        value: `feedback-smtp.${process.env.AWS_REGION || 'us-east-1'}.amazonses.com`,
-        priority: 10,
-        purpose: "Return-Path MX",
-        verified: domain.mailFromVerified,
-      },
-      {
-        type: "TXT",
-        host: `bounces`,
-        value: `v=spf1 include:amazonses.com ~all`,
-        purpose: "Return-Path SPF",
-        verified: domain.mailFromVerified,
-      },
+      ...(!hasStoredSpfOrMx
+        ? [
+            {
+              type: "TXT",
+              host: `@`,
+              value: domain.spfRecord || `v=spf1 include:_spf.qwikmailer.in ~all`,
+              purpose: "SPF",
+              verified: domain.mailFromVerified,
+            },
+          ]
+        : []),
     ];
 
     if (domain.isTrackingDomain && domain.trackingCname) {
@@ -166,7 +186,7 @@ export async function domainRoutes(app: FastifyInstance) {
     // using static import
 
     const isSeptet = domain.domain.toLowerCase() === "septetlabs.in" || domain.domain.toLowerCase().endsWith(".septetlabs.in");
-    let { dkimVerified: dkimOk, mailFromVerified: mailFromOk } = await getDomainSesStatus(domain.domain);
+    let { dkimVerified: dkimOk, mailFromVerified: mailFromOk } = await getDomainResendStatus(domain.domain);
     let dmarcOk = await checkDnsRecord(`_dmarc.${domain.domain}`, "TXT", "v=DMARC1");
     
     let cnameOk = true;
@@ -243,7 +263,7 @@ export async function domainRoutes(app: FastifyInstance) {
     }
 
     // using static import
-    await removeDomainFromSes(domain.domain);
+    await removeDomainFromResend(domain.domain);
 
     await db.delete(domains).where(eq(domains.id, id));
     return reply.send({ success: true, data: { message: "Domain deleted." } });
